@@ -63,6 +63,16 @@ Kurulu sürümün varsayılan adresi `http://localhost:5098` olur.
 Kurulum paketi oluşturmak için [Inno Setup 6](https://jrsoftware.org/isdl.php) kurup `.\build-setup.ps1` çalıştırın.
 Betik testler geçerse `artifacts` klasörüne kurulum dosyasını ve SHA-256 özetini yazar.
 
+### Otomatik derleme ve sürüm yayımlama
+
+[Windows iş akışı](https://github.com/Norethion/cli-tools/actions/workflows/windows.yml), `main` dalına açılan PR'larda ve bu dala gönderilen her güncellemede testleri çalıştırıp kurulum paketini oluşturur.
+Deneme paketini yedi gün boyunca ilgili çalıştırmanın **Artifacts** bölümünden `CliTools-win-x64` adıyla indirebilirsiniz.
+Bu paketler `0.0.<çalıştırma numarası>` sürümünü taşır.
+
+Yeni sürüm yayımlamak için güncel `main` dalında kullanılmamış bir `vX.Y.Z` etiketi oluşturup GitHub'a gönderin.
+Örneğin `v1.0.1` etiketi testler ve SHA-256 doğrulaması geçince `CliTools-1.0.1-win-x64-Setup.exe` dosyasını ve özetini yeni bir GitHub sürümünde yayımlar.
+Kurulu uygulamayı güncellemek için yeni kurulum dosyasını çalıştırın.
+
 ### İsteğe bağlı ayarlar
 
 [Örnek ayarları](config/app.env.example) `%LOCALAPPDATA%\CliTools\config\app.env` konumuna kopyalayıp uygulamayı yeniden başlatın.

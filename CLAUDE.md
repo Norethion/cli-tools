@@ -53,7 +53,9 @@ Tests get a full temporary `~/.claude` + `~/.codex` layout from `SyncEnvironment
 ## Git and deployment
 
 Work on a short-lived branch from `main` and open a PR to `main` without an assignee.
-This repository has no CI yet, so auto-merge is not used and the owner merges the PR with a regular merge commit, never squash or rebase-merge.
+The Windows workflow tests and packages pull requests targeting `main` and pushes to `main`.
+The owner merges PRs with a regular merge commit, without auto-merge, squash or rebase-merge.
+Pushing a new `vX.Y.Z` tag publishes the tested installer and checksum to GitHub Releases.
 Commit messages and PR text are Turkish.
 A commit message is a title line, one blank line, then `*` bullets.
 Never add AI or tool signature lines.
