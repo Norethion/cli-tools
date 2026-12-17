@@ -34,6 +34,8 @@ jobs:
         shell: bash
         working-directory: artifacts
         run: sha256sum --check CliTools-*-win-x64-Setup.exe.sha256
+      - name: Kurulumu, tepside başlatmayı ve yükseltmeyi dene
+        run: .\installer\Test-Setup.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: CliTools-win-x64

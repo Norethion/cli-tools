@@ -35,5 +35,22 @@ Source: "{#Packages}\microsoft.windowsdesktop.app.runtime.win-x64\{#Runtime}\LIC
 [Icons]
 Name: "{autoprograms}\CliTools"; Filename: "{app}\CliTools.exe"
 
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "CliTools"; ValueData: """{app}\CliTools.exe"" --startup"; Flags: uninsdeletevalue; Check: StartAtLogon
+Root: HKCU; Subkey: "Software\Norethion\CliTools"; ValueType: string; ValueName: "Executable"; ValueData: "{app}\CliTools.exe"; Flags: uninsdeletevalue uninsdeletekeyifempty
+
 [Run]
 Filename: "{app}\CliTools.exe"; Description: "{cm:LaunchProgram,CliTools}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\CliTools.exe"; Parameters: "--startup"; Flags: nowait skipifnotsilent; Check: RestartInTray
+
+[Code]
+function StartAtLogon: Boolean;
+begin
+  Result := not RegValueExists(HKCU, 'Software\Norethion\CliTools', 'Executable') or
+    RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'CliTools');
+end;
+
+function RestartInTray: Boolean;
+begin
+  Result := ExpandConstant('{param:RESTARTINTRAY|0}') = '1';
+end;

@@ -30,6 +30,78 @@ public class UsageServiceTests
         Assert.Equal(4, refreshed[AgentKind.Codex].CurrentSession!.Percent);
     }
 
+    [Theory]
+    [InlineData(AgentKind.Claude, true)]
+    [InlineData(AgentKind.Claude, false)]
+    [InlineData(AgentKind.Codex, true)]
+    [InlineData(AgentKind.Codex, false)]
+    public async Task UnauthorizedRetriesOnlyIfClientReplacedCredentials(AgentKind agent, bool changed)
+    {
+        using var env = new SyncEnvironment();
+        var claude = agent == AgentKind.Claude;
+        var path = claude ? env.Config.ClaudeCredentialsPath : env.Config.CodexAuthPath;
+        var before = Guid.NewGuid().ToString();
+        var after = Guid.NewGuid().ToString();
+        void Save(string value) => File.WriteAllText(path, claude
+            ? JsonSerializer.Serialize(new { claudeAiOauth = new { accessToken = value } })
+            : JsonSerializer.Serialize(new { tokens = new { access_token = value, account_id = "example" } }));
+        Save(before);
+        var attempts = 0;
+        using var client = new HttpClient(new CallbackHandler(request =>
+        {
+            Assert.Equal(claude ? "https://api.anthropic.com/api/oauth/usage" : "https://chatgpt.com/backend-api/wham/usage",
+                request.RequestUri!.AbsoluteUri);
+            Assert.Equal(claude, request.Headers.Contains("anthropic-beta"));
+            Assert.Equal(!claude, request.Headers.Contains("chatgpt-account-id"));
+            Assert.Equal(attempts++ == 0 ? before : after, request.Headers.Authorization!.Parameter);
+            if (attempts == 1)
+            {
+                if (changed) Save(after);
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized);
+            }
+            return new HttpResponseMessage { Content = new StringContent("{}") };
+        }));
+        var result = await new UsageService(env.Config, new ClientFactory(client)).GetAsync(agent);
+        Assert.Equal(changed ? 2 : 1, attempts);
+        Assert.Equal(changed, result.Ok);
+        Assert.Equal(!changed, result.NeedsLogin);
+        Assert.DoesNotContain(before, result.ToString());
+        Assert.DoesNotContain(after, result.ToString());
+    }
+
+    [Fact]
+    public async Task RejectsInvalidHeadersAndHidesLocalPathsAndTransportErrors()
+    {
+        using var env = new SyncEnvironment();
+        var marker = Guid.NewGuid().ToString();
+        var calls = 0;
+        using var client = new HttpClient(new CallbackHandler(_ =>
+        {
+            calls++;
+            throw new HttpRequestException(marker);
+        }));
+        var service = new UsageService(env.Config, new ClientFactory(client));
+        foreach (var value in new[] { marker + "\r\ninjected: 1", marker })
+        {
+            File.WriteAllText(env.Config.ClaudeCredentialsPath,
+                JsonSerializer.Serialize(new { claudeAiOauth = new { accessToken = value } }));
+            var result = await service.GetAsync(AgentKind.Claude);
+            Assert.False(result.Ok);
+            Assert.DoesNotContain(marker, result.Error);
+        }
+        Assert.Equal(1, calls);
+        File.WriteAllText(env.Config.CodexAuthPath, "[]");
+        var codex = await service.GetAsync(AgentKind.Codex);
+        Assert.False(codex.Ok);
+        Assert.DoesNotContain(env.Root, codex.Error);
+    }
+
+    private sealed class CallbackHandler(Func<HttpRequestMessage, HttpResponseMessage> send) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+            => Task.FromResult(send(request));
+    }
+
     private sealed class ClientFactory(HttpClient client) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => client;

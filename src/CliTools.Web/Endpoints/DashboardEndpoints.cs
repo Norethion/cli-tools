@@ -29,13 +29,13 @@ public static partial class DashboardEndpoints
 
         app.MapGet("/dashboard", async (HttpContext http, ClaudeStore claudeStore,
             CodexStore codexStore, CacheService cache, PluginService plugins,
-            CodexPluginService codexPlugins, UsageService usage, SyncService sync) =>
+            CodexPluginService codexPlugins, UsageService usage, ClaudeLogin login, SyncService sync) =>
         {
             var query = new Query(http);
             var tab = query.Text("tab") ?? "chats";
             var body = tab switch
             {
-                "usage" => await RenderUsageAsync(usage, http.RequestAborted),
+                "usage" => await RenderUsageAsync(usage, login, http.RequestAborted),
                 "plugins" => RenderPlugins(plugins, codexPlugins, query),
                 "cache" => RenderCache(cache, query),
                 "sync" => RenderSyncShell(query),
@@ -526,14 +526,29 @@ public static partial class DashboardEndpoints
 
     // ---------------------------------------------------------------- 02 usage
 
-    private static async Task<string> RenderUsageAsync(UsageService usage, CancellationToken cancellationToken)
+    private static async Task<string> RenderUsageAsync(UsageService usage, ClaudeLogin login, CancellationToken cancellationToken)
     {
         var all = await usage.GetAllAsync(cancellationToken);
         var sb = new StringBuilder();
         sb.Append(PanelHeader("02", "Kullanım",
-            "Claude ve Codex abonelik limitleri. Her iki CLI'ın kendi token'ıyla, doğrudan yerelden."));
+            "Her sağlayıcıya yalnızca kendi oturum bilgisiyle bağlanılır."));
 
-        sb.Append(AgentUsage(AgentKind.Claude, all[AgentKind.Claude]));
+        var claude = all[AgentKind.Claude];
+        sb.Append(AgentUsage(AgentKind.Claude, claude));
+        if (claude.NeedsLogin && login.Find() is not null)
+            sb.Append("""
+                <form action="/dashboard/usage/claude/login" method="post" class="toolbar">
+                  <button type="submit" class="primary">Claude ile oturum aç</button>
+                  <span class="note">Claude Code, giriş sayfasını tarayıcınızda açar. Girişten sonra limitler yenilenir.</span>
+                </form>
+                """);
+        if (!claude.Ok || !claude.HasRows)
+            sb.Append("""
+                <div class="toolbar">
+                  <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">Claude’da kullanımı görüntüle ↗</a>
+                  <span class="note">Yalnızca Desktop kullanıyorsanız Ayarlar → Kullanım bölümüne de bakabilirsiniz.</span>
+                </div>
+                """);
         sb.Append(AgentUsage(AgentKind.Codex, all[AgentKind.Codex]));
 
         sb.Append($"""

@@ -34,6 +34,11 @@ The warning to close it is shown only when rows for transfers that write to Code
 
 Setup installs for the current Windows user and includes the .NET 10 runtime.
 No administrator privileges are required.
+CliTools starts in the system tray at Windows sign-in without opening a browser.
+Right-click the icon and uncheck **Windows açılışında başlat** to disable this.
+Updates preserve your choice.
+If `localhost:5098` is busy, the app tries `5099`, `5100` and subsequent ports in order.
+Hover over the tray icon to see the address in use.
 Closing the browser leaves the app running.
 Right-click the tray icon and select **Çıkış** to quit.
 To uninstall, open **Installed apps** in Windows Settings.
@@ -71,7 +76,17 @@ Preview builds use version `0.0.<run number>`.
 
 To publish a release, create an unused `vX.Y.Z` tag on the latest `main` commit and push the tag to GitHub.
 For example, pushing `v1.0.1` publishes `CliTools-1.0.1-win-x64-Setup.exe` and its checksum in a new GitHub release after the tests and SHA-256 verification pass.
-Run the new installer to update an existing installation.
+
+### Automatic updates
+
+To upgrade from `1.0.1` or earlier, run the new installer once.
+Official releases running without elevation check GitHub for the latest stable release at startup and every 24 hours.
+The app downloads newer installers and checks their size and SHA-256 digest against the GitHub API.
+If the dashboard has stayed closed since Windows sign-in, the app updates automatically and returns to the tray.
+If you opened the dashboard, installation waits until you select **Çıkış** in the tray menu.
+The current version keeps working offline.
+Preview and local builds do not update automatically.
+Installers are unsigned, so digest verification relies on the release published on GitHub.
 
 ### Optional configuration
 
@@ -172,11 +187,21 @@ Each CLI uses its own stored token to request its own endpoint:
 | Claude Code | `~/.claude/.credentials.json` | `api.anthropic.com/api/oauth/usage` |
 | Codex | `~/.codex/auth.json` | `chatgpt.com/backend-api/wham/usage` |
 
-The claude.ai website is behind CloudFlare bot protection, so a Chrome extension was previously needed.
-These two API hosts are not, so the server can connect directly.
+CliTools keeps access tokens out of the browser, logs and update requests.
+It does not use refresh tokens or edit sign-in files itself.
+If the official client renewed the session during a rejected request, CliTools retries once with the new access token.
 
-The token is read but not written to disk.
-If it has expired, the panel says so; running any command in the relevant CLI renews it.
+[Claude Code for VS Code](https://code.claude.com/docs/en/vs-code#sign-in-and-check-usage) shares the Claude Code login in the same Windows profile.
+`CLAUDE_HOME` takes precedence over `CLAUDE_CONFIG_DIR`.
+When sign-in is needed, **Claude ile oturum aç** verifies the Anthropic signature before launching the installed Claude Code executable or the copy bundled with the standard VS Code extension.
+Complete sign-in in the browser opened by the official client.
+If the button is unavailable, sign in through VS Code and select **Yenile**.
+WSL and remote development environments may use a different profile.
+
+[Usage limits are shared across the same account](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work).
+Signing in to Claude Desktop alone may not establish a local Claude Code login.
+CliTools does not read Desktop or browser cookies.
+In that case, use the **Claude’da kullanımı görüntüle** link or **Settings → Usage** in Desktop.
 
 Fresh data is fetched from both endpoints whenever the Usage tab opens and when the **Refresh** button is pressed.
 The 15-minute timer and usage cache have been removed; the old `USAGE_REFRESH_MINUTES` setting is no longer used.
@@ -321,6 +346,7 @@ The panel counts them separately ("to upgrade"), backs them up, and recreates th
 - The shortcut creates a single-use sign-in link valid for one minute. The session cookie stops working when the application exits.
 - Requests that change data must originate from the same address and port.
 - Usage checks send existing CLI credentials only to the relevant provider endpoint listed above. Redirects are disabled.
+- Update checks contact GitHub only and send no chat content.
 
 - Project names and session ids are validated against patterns; no name containing a separator is accepted
 - Cache deletion uses an allowlist:

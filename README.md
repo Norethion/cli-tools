@@ -34,6 +34,11 @@ Codex'e yazan aktarımlar ve ilk eşleşme oluşturma için kapatma uyarısı ya
 
 Kurulum kullanıcı hesabınıza yapılır ve .NET 10 çalışma zamanını içerir.
 Yönetici izni gerekmez.
+Windows oturumunu açtığınızda CliTools tarayıcı açmadan sistem tepsisinde başlar.
+Otomatik başlatmayı kapatmak için simgeye sağ tıklayıp **Windows açılışında başlat** seçeneğinin işaretini kaldırın.
+Güncelleme bu tercihi korur.
+`localhost:5098` meşgulse uygulama sırayla `5099`, `5100` ve sonraki portları dener.
+Kullanılan adresi tepsi simgesinin üzerine gelerek görebilirsiniz.
 Tarayıcıyı kapattıktan sonra da panel çalışır.
 Durdurmak için tepsi simgesine sağ tıklayıp **Çıkış**'ı seçin.
 Kaldırmak için Windows ayarlarındaki **Yüklü uygulamalar** listesini kullanın.
@@ -71,7 +76,17 @@ Bu paketler `0.0.<çalıştırma numarası>` sürümünü taşır.
 
 Yeni sürüm yayımlamak için güncel `main` dalında kullanılmamış bir `vX.Y.Z` etiketi oluşturup GitHub'a gönderin.
 Örneğin `v1.0.1` etiketi testler ve SHA-256 doğrulaması geçince `CliTools-1.0.1-win-x64-Setup.exe` dosyasını ve özetini yeni bir GitHub sürümünde yayımlar.
-Kurulu uygulamayı güncellemek için yeni kurulum dosyasını çalıştırın.
+
+### Otomatik güncelleme
+
+`1.0.1` ve önceki sürümlerden geçiş için yeni Setup dosyasını bir kez çalıştırın.
+Resmî sürüm, normal kullanıcı olarak başlatıldığında ve ardından 24 saatte bir GitHub üzerinden en son kararlı sürümü kontrol eder.
+Yeni bir sürüm varsa kurulum dosyasını indirir ve GitHub API’sindeki dosya boyutuyla SHA-256 özetini doğrular.
+Windows açılışından beri panel açılmadıysa güncelleme otomatik kurulur ve uygulama tepsiye döner.
+Paneli açtıysanız kurulum tepsi menüsündeki **Çıkış** seçimine kadar bekler.
+Çevrimdışıyken mevcut sürüm çalışmaya devam eder.
+Deneme paketleri ve yerel derlemeler otomatik güncellenmez.
+Kurulum dosyaları dijital imza taşımaz, SHA-256 denetimi GitHub’daki yayıma güvenir.
 
 ### İsteğe bağlı ayarlar
 
@@ -147,9 +162,21 @@ Her iki CLI'ın kendi sakladığı token'la, kendi kullandığı endpoint'e iste
 | Claude Code | `~/.claude/.credentials.json` | `api.anthropic.com/api/oauth/usage` |
 | Codex | `~/.codex/auth.json` | `chatgpt.com/backend-api/wham/usage` |
 
-claude.ai web sitesi CloudFlare bot koruması arkasında olduğu için eskiden bir Chrome extension'ı gerekiyordu. Bu iki API host'u öyle değil, sunucu doğrudan bağlanabiliyor.
+CliTools erişim anahtarlarını tarayıcıya, günlüklere veya güncelleme isteklerine eklemez.
+Yenileme anahtarını kullanmaz ve oturum dosyalarını kendisi değiştirmez.
+İstek sırasında resmî istemci oturumu yenilediyse reddedilen sorguyu yeni anahtarla bir kez tekrarlar.
 
-Token okunur ama diske yazılmaz. Token'ın süresi dolmuşsa panel bunu söyler, ilgili CLI'dan herhangi bir komut çalıştırmak yeniler.
+[VS Code için Claude Code](https://code.claude.com/docs/en/vs-code#sign-in-and-check-usage) aynı Windows profilindeki Claude Code oturumunu paylaşır.
+`CLAUDE_HOME` ayarlandıysa önceliklidir, aksi halde `CLAUDE_CONFIG_DIR` kullanılır.
+Oturum gerektiğinde **Claude ile oturum aç** düğmesi, kurulu Claude Code’u veya standart VS Code eklentisindeki kopyayı Anthropic imzasını doğruladıktan sonra çalıştırır.
+Girişi resmî istemcinin açtığı tarayıcıda tamamlayın.
+Bu seçenek yoksa VS Code eklentisinden giriş yapıp **Yenile**’ye basın.
+WSL ve uzak geliştirme ortamları ayrı bir profil kullanabilir.
+
+[Aynı hesabın kullanım limitleri ortaktır](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work).
+Claude Desktop oturumu tek başına yerel Claude Code oturumu sağlamayabilir.
+CliTools, Desktop veya tarayıcı çerezlerini okumaz.
+Bu durumda **Claude’da kullanımı görüntüle** bağlantısını ya da Desktop içindeki **Ayarlar → Kullanım** ekranını kullanın.
 
 Kullanım sekmesi her açıldığında ve **Yenile** düğmesine basıldığında iki endpoint'ten güncel veri çekilir.
 15 dakikalık zamanlayıcı ve kullanım önbelleği kaldırılmıştır; eski `USAGE_REFRESH_MINUTES` ayarı artık kullanılmaz.
@@ -267,6 +294,7 @@ Eski `origin` tabanlı eşleşmeler otomatik göçer. Eski yazıcı kayıplı ol
 - Kısayolun ürettiği tek kullanımlık giriş bağlantısı bir dakika geçerlidir. Panel, uygulama kapanınca geçersiz olan bir oturum çerezi kullanır.
 - Durum değiştiren istekler için kaynak adresi ve portu doğrulanır.
 - Limitler için mevcut CLI oturum bilgileri yalnızca ilgili sağlayıcının yukarıda belirtilen adresine gönderilir. Yönlendirmeler takip edilmez.
+- Güncelleme denetimi yalnızca GitHub ile iletişim kurar ve sohbet içeriği göndermez.
 
 - Proje adları ve oturum id'leri desenle doğrulanır; ayırıcı içeren hiçbir ad kabul edilmez
 - Cache silme whitelist'li:

@@ -23,13 +23,12 @@ public sealed class AppConfig
     public string ClaudeProjectsDir => Path.Combine(ClaudeHome, "projects");
     public string ClaudeSettingsPath => Path.Combine(ClaudeHome, "settings.json");
     public string ClaudePluginsDir => Path.Combine(ClaudeHome, "plugins");
-    public string ClaudeCredentialsPath => Path.Combine(ClaudeHome, ".credentials.json");
-    /// <summary>
-    /// Claude Code'un kullanici seviyesi ayar dosyasi. Ev dizininin ALTINDA
-    /// degil, yaninda duruyor. Oturum acilan hesap (e-posta, organizasyon)
-    /// yalnizca burada; kullanim endpoint'i hesap bilgisi dondurmuyor.
-    /// </summary>
-    public string ClaudeAccountPath => Path.Combine(UserProfile, ".claude.json");
+    public string? ClaudeConfigDir { get; init; }
+    public string ClaudeLoginDir => ClaudeConfigDir ?? ClaudeHome;
+    public string ClaudeCredentialsPath => Path.Combine(ClaudeLoginDir, ".credentials.json");
+    public string ClaudeAccountPath => Path.Combine(
+        ClaudeLoginDir.Equals(Path.Combine(UserProfile, ".claude"), StringComparison.OrdinalIgnoreCase)
+            ? UserProfile : ClaudeLoginDir, ".claude.json");
     public string CodexSessionsDir => Path.Combine(CodexHome, "sessions");
     /// <summary>Codex ayarlari; plugin durumlari da burada.</summary>
     public string CodexConfigPath => Path.Combine(CodexHome, "config.toml");

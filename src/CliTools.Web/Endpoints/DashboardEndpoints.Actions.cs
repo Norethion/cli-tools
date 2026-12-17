@@ -14,6 +14,13 @@ public static partial class DashboardEndpoints
     /// </summary>
     private static void MapActions(WebApplication app)
     {
+        app.MapPost("/dashboard/usage/claude/login", async (ClaudeLogin login, CancellationToken token) =>
+        {
+            if (await login.SignInAsync(token)) return Results.Redirect("/dashboard?tab=usage");
+            var message = Uri.EscapeDataString("Claude girişi tamamlanamadı. VS Code üzerinden oturum açıp Yenile’ye basabilirsiniz.");
+            return Results.Redirect($"/dashboard?tab=usage&kind=err&msg={message}");
+        });
+
         app.MapPost("/dashboard/session/delete", (HttpContext http, ChatDeleter deleter) =>
             Run(http, "chats", form =>
             {

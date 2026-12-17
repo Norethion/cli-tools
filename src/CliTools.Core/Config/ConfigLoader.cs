@@ -34,6 +34,8 @@ public static class ConfigLoader
             ListenUrl = LocalUrl(Get("LISTEN_URL", "http://localhost:5098")),
             UserProfile = userProfile,
             ClaudeHome = claudeHome,
+            // VS Code oturum yolunu seçmek sohbet silme veya eşitleme hedefini değiştirmemeli.
+            ClaudeConfigDir = Get("CLAUDE_HOME", Get("CLAUDE_CONFIG_DIR", claudeHome)),
             CodexHome = codexHome,
             CodexCliPath = Get("CODEX_CLI_PATH", "codex.cmd"),
             SyncStatePath = Get("SYNC_STATE_PATH", Path.Combine(userProfile, ".clitools-sync.json")),
