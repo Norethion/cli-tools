@@ -9,8 +9,7 @@ namespace CliTools.Web.Endpoints;
 public static partial class DashboardEndpoints
 {
     /// <summary>
-    /// Durum degistiren her islem POST + redirect: sayfa yenilenince tekrar
-    /// silme/esitleme tetiklenmesin diye.
+    /// Redirects after each state-changing POST so refreshing the page cannot repeat a deletion or sync.
     /// </summary>
     private static void MapActions(WebApplication app)
     {
@@ -26,7 +25,7 @@ public static partial class DashboardEndpoints
             {
                 var agent = AgentKindExtensions.Parse(form["agent"]);
                 var project = form["project"].ToString();
-                // Listeden coklu secim ayni alani birden fazla kez gonderiyor.
+                // Multiple selections submit the same field name more than once.
                 var sessions = form["uuid"].Where(v => !string.IsNullOrEmpty(v))
                     .Select(v => new SessionRef(project, v!)).ToList();
 
@@ -40,9 +39,8 @@ public static partial class DashboardEndpoints
             {
                 var agent = AgentKindExtensions.Parse(form["agent"]);
                 var project = form["project"].ToString();
-                // Oturumlari once listeliyoruz ki tek tek silmeyle AYNI yoldan
-                // gecsinler: es secenegi yalnizca tek oturumda calisiyordu,
-                // en genis etkili yol olan bu buton yarim is yapiyordu.
+                // Route project deletion through the same session list as individual deletion to honor the
+                // paired-session option.
                 var sessions = (agent == AgentKind.Codex
                         ? codex.ListSessions(project).Select(s => s.Uuid)
                         : claude.ListSessionIds(project))
@@ -66,9 +64,8 @@ public static partial class DashboardEndpoints
                 if (filters.OlderThanDays is null && filters.MinKb is null && filters.Project is null)
                     throw new InvalidOperationException("En az bir filtre gerekli");
 
-                // Proje adi eslesmenin kendisinden geliyor: filtre proje secmeden
-                // de calisabiliyor ve o zaman formdaki alan bos, Claude tarafinda
-                // silme ise oturumun hangi klasorde oldugunu bilmek zorunda.
+                // Use the project's name from each search result. A global search leaves the form's project
+                // empty, but Claude deletion needs a directory.
                 var matches = agent == AgentKind.Codex
                     ? codex.PreviewBulk(filters)
                     : claude.PreviewBulk(filters);
@@ -137,9 +134,8 @@ public static partial class DashboardEndpoints
         app.MapPost("/dashboard/sync/apply", (HttpContext http, SyncService sync) =>
             Run(http, "sync", form =>
             {
-                // "selection" alanini onizleme tablosu basiyor. Yoksa tablo hic
-                // yuklenmemistir ve secim diye bir sey de yoktur: eski davranis,
-                // plan neyi is olarak isaretlediyse hepsi islenir.
+                // The preview table supplies selection. If it never loaded, the legacy behavior applies all
+                // planned work.
                 IReadOnlySet<string>? selected = null;
                 if (form["selection"].ToString() == "1")
                 {
@@ -171,7 +167,7 @@ public static partial class DashboardEndpoints
             }));
     }
 
-    /// <summary>Silme sonucunu kullaniciya gosterilecek tek satira indirir.</summary>
+    /// <summary>Formats the deletion result as a single line for the dashboard.</summary>
     private static string Delete(ChatDeleter deleter, AgentKind agent,
         IReadOnlyList<SessionRef> sessions, IFormCollection form)
     {
@@ -183,10 +179,7 @@ public static partial class DashboardEndpoints
         return message;
     }
 
-    /// <summary>
-    /// Sohbetler sekmesine donus adresi. Arama terimi de tasiniyor: silmeden
-    /// sonra filtrenin sifirlanmasi kullaniciya aramayi bastan yaptiriyordu.
-    /// </summary>
+    /// <summary>Preserves the search query when returning to the chats tab after deletion.</summary>
     private static string Chats(AgentKind agent, string? project, string? search)
     {
         var parts = new List<string> { $"agent={agent.Slug()}" };
@@ -195,12 +188,11 @@ public static partial class DashboardEndpoints
         return string.Join("&", parts);
     }
 
-    /// <summary>Aksiyonlari calistirir, sonucu bir sonraki sayfaya mesaj olarak tasir.</summary>
+    /// <summary>Runs an action and passes the result message to the next page.</summary>
     private static async Task<IResult> Run(HttpContext http, string tab,
         Func<IFormCollection, (string Message, string ExtraQuery)> action)
     {
-        // Alansiz formlar (orn. tek butonluk aksiyonlar) govdesiz gelebiliyor;
-        // ReadFormAsync bu durumda Content-Type yok diye firlatiyor.
+        // A button-only form may have no body or Content-Type, which would make ReadFormAsync throw.
         var form = http.Request.HasFormContentType
             ? await http.Request.ReadFormAsync()
             : new FormCollection(new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>());
@@ -232,9 +224,8 @@ public static partial class DashboardEndpoints
             : null;
 
     /// <summary>
-    /// Varsayilan iki yon. Tool cagrisi ve sonucu artik yapisal olarak
-    /// tasindigi icin aktarilan oturum karsi tarafta devam ettirilebiliyor;
-    /// ters yonu kisitlamanin bir sebebi kalmadi.
+    /// Allow both directions by default because structured tool calls and results let either client resume the
+    /// transferred session.
     /// </summary>
     internal static SyncDirection? ParseDirection(string? value) => value switch
     {
@@ -247,7 +238,7 @@ public static partial class DashboardEndpoints
         => value == "short" ? TransferWidth.Short : TransferWidth.Full;
 }
 
-/// <summary>Query string okumayi tek yerde toplar.</summary>
+/// <summary>Centralizes query string parsing.</summary>
 internal sealed class Query(HttpContext http)
 {
     public string? Text(string key)

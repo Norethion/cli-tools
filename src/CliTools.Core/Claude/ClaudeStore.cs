@@ -5,10 +5,7 @@ using CliTools.Core.Util;
 
 namespace CliTools.Core.Claude;
 
-/// <summary>
-/// ~/.claude/projects/ altindaki Claude Code oturumlari. Claude Code oturum
-/// listesini dosya sisteminden okur, ayri bir veritabani tutmaz; biz de oyle.
-/// </summary>
+/// <summary>Reads Claude Code sessions directly from ~/.claude/projects/, as Claude Code does.</summary>
 public sealed class ClaudeStore(AppConfig config)
 {
     private const int SummaryScanLines = 300;
@@ -23,12 +20,12 @@ public sealed class ClaudeStore(AppConfig config)
         foreach (var dir in Directory.EnumerateDirectories(ProjectsDir))
         {
             var files = SessionFiles(dir).ToList();
-            // Oturumu kalmamis klasorleri listeleme. Klasoru silmiyoruz: icinde
-            // memory/ gibi sohbet disi veriler olabiliyor.
+            // Hide empty projects but preserve the directory because it may contain memory/ or other project
+            // data.
             if (files.Count == 0) continue;
 
             long total = files.Sum(f => f.Length);
-            // Subagent transkriptleri oturum uuid'siyle ayni adli alt klasorde.
+            // Subagent transcripts live in a subdirectory named after the session UUID.
             foreach (var sub in Directory.EnumerateDirectories(dir))
                 total += PathUtil.DirectorySize(sub, out _);
 
@@ -47,8 +44,8 @@ public sealed class ClaudeStore(AppConfig config)
     }
 
     /// <summary>
-    /// Siralama icin ad ve son kullanim. Boyut hesaplamadigi icin ucuz; diger
-    /// ajanin sekmesi cizilirken de cagrilabilir.
+    /// Returns names and last activity for sorting. Skipping size calculations keeps this cheap enough for the
+    /// other tab.
     /// </summary>
     public IReadOnlyList<ProjectStamp> ListProjectStamps()
     {
@@ -74,16 +71,10 @@ public sealed class ClaudeStore(AppConfig config)
     private const int CwdTailBytes = 64 * 1024;
 
     /// <summary>
-    /// Projenin gercek calisma dizini. Klasor adi bunu geri vermiyor: kodlama
-    /// alfanumerik olmayan her karakteri "-" yaptigi icin ayirici ile icerik
-    /// ayirt edilemiyor, dolayisiyla yol oturum dosyasindan okunuyor.
-    ///
-    /// Dosyanin SONUNDAN okuyoruz. Dizin yeniden adlandirildiginda surmekte
-    /// olan oturumun dosyasi yeni klasore geciyor ama bas taraftaki kayitlarda
-    /// eski yol yaziyor; guncel yol yalnizca son kayitlarda. Okunan yine de
-    /// klasor adiyla dogrulaniyor, cunku eslesmeyen bir yolu gostermek bir
-    /// projeyi baskasinin adiyla gosterirdi. Hicbiri uymazsa null doner ve
-    /// panel kodlanmis ada duser.
+    /// Reads the working directory from the latest session records. Claude replaces every nonalphanumeric
+    /// character with a hyphen, so the folder name alone cannot recover the path. After a rename, earlier records
+    /// may still point at the old directory. Verify each candidate against the encoded folder name and return
+    /// null if none match so the dashboard can show the encoded name.
     /// </summary>
     private static string? ReadCwd(IReadOnlyList<FileInfo> files, string projectName)
     {
@@ -96,11 +87,7 @@ public sealed class ClaudeStore(AppConfig config)
         return null;
     }
 
-    /// <summary>
-    /// Dosyanin son parcasindaki en son cwd kaydi; tamami okunmaz. Satirlar
-    /// SONDAN taraniyor: aranan deger son kayitta, bastan gitmek pencerdeki
-    /// her satiri bosuna JSON'a cevirirdi.
-    /// </summary>
+    /// <summary>Search the tail backwards for the latest cwd to avoid parsing every line in the window.</summary>
     private static string? LastCwd(FileInfo file)
     {
         var lines = FileUtil.TailLines(file.FullName, CwdTailBytes);
@@ -151,10 +138,8 @@ public sealed class ClaudeStore(AppConfig config)
     }
 
     /// <summary>
-    /// Oturumun mesajlari. <paramref name="take"/> ile sayfalanir: bir oturum
-    /// 3000'den fazla mesaj tasiyabiliyor ve hepsini birden HTML'e cevirmek
-    /// 2 MB'lik bir sayfa uretip tarayiciyi kilitliyordu. Dosya yine bastan
-    /// sonuna okunuyor (20 MB icin ~130 ms), pahali olan kisim cizim.
+    /// Pages messages with <paramref name="take"/>. Scanning the transcript is cheap compared with rendering
+    /// thousands of messages in the browser.
     /// </summary>
     public SessionTranscript ReadSession(string project, string uuid, int skip = 0,
         int take = int.MaxValue)
@@ -166,8 +151,7 @@ public sealed class ClaudeStore(AppConfig config)
         var total = 0;
         foreach (var entry in Jsonl.Read(file))
         {
-            // Once "mesaj mi" sorusu: mesaji kurmak blok listesini de kurmak
-            // demek ve pencere disindaki binlerce kayit icin bosa gidiyordu.
+            // Check whether the record is a message before allocating blocks for the requested page.
             if (!ClaudeTranscript.IsMessage(entry)) continue;
             if (total >= skip && messages.Count < take
                 && ClaudeTranscript.RenderMessage(entry) is { } message)
@@ -175,10 +159,7 @@ public sealed class ClaudeStore(AppConfig config)
             total++;
         }
 
-        // Alt-ajan ozeti oturum hakkinda bilgi, mesaj degil: yalnizca ilk
-        // sayfada gosteriliyor. Her sayfada kurmak her alt-ajan dosyasini
-        // bastan sona okumak demekti (CountLines) ve buradaki en buyuk oturumda
-        // bu 24 dosya, 10,8 MB.
+        // Show the subagent summary only on the first page. Counting lines scans every subagent file.
         var subagents = new List<SubagentInfo>();
         var subDir = Path.Combine(dir, uuid);
         if (skip == 0 && Directory.Exists(subDir))
@@ -217,8 +198,7 @@ public sealed class ClaudeStore(AppConfig config)
 
         foreach (var side in SideArtifacts(uuid))
         {
-            // Yan dosyanin silinememesi asil silmeyi gecersiz kilmamali:
-            // oturumun kendisi zaten gitti.
+            // Failure to remove a side file cannot undo the session deletion.
             try
             {
                 if (Directory.Exists(side))
@@ -238,14 +218,8 @@ public sealed class ClaudeStore(AppConfig config)
     }
 
     /// <summary>
-    /// Oturum kimligiyle adlandirilmis yan dosyalar. Claude Code bunlari
-    /// oturum basina ayirdigi icin sohbet silinince sahipsiz kaliyorlar ve
-    /// hicbir sey toplamiyor: buradaki en buyuk ornek file-history altinda
-    /// 22 klasor ve 27,7 MB idi. Cache sekmesinden temizlemek de care degil,
-    /// orasi klasorun tamamini bosaltiyor, yani yasayan oturumlari da.
-    ///
-    /// Kimlik SafeSessionFile ile ayni kurala tabi (IsUuid), yani ad
-    /// uydurulup baska bir klasore cikilamiyor.
+    /// Finds artifacts owned by this session. Clearing the whole cache would also remove history for active
+    /// sessions. Validate the UUID just as SafeSessionFile does to prevent directory traversal.
     /// </summary>
     public static readonly IReadOnlyList<string> SessionScopedFolders =
         ["file-history", "session-env", "tasks"];
@@ -264,9 +238,7 @@ public sealed class ClaudeStore(AppConfig config)
     }
 
     /// <summary>
-    /// Projedeki oturum kimlikleri. ListSessions her dosyayi ayrica ozetliyor
-    /// (baslik, onizleme, dal, alt-ajan boyutu); silecek olan cagirana bunlarin
-    /// hicbiri gerekmiyor ve 72 oturumluk bir projede fark 0,8 ms ile 613 ms.
+    /// Lists session IDs for deletion without computing titles, previews, branches or subagent sizes.
     /// </summary>
     public IReadOnlyList<string> ListSessionIds(string project)
         => [.. SessionFiles(SafeProjectDir(project)).Select(f => Path.GetFileNameWithoutExtension(f.Name))];
@@ -316,7 +288,7 @@ public sealed class ClaudeStore(AppConfig config)
         return file;
     }
 
-    // Dosya adi uuid olmayan jsonl'ler (orn. gecici dosyalar) oturum degil.
+    // Ignore temporary and other JSONL files whose names are not session UUIDs.
     private static IEnumerable<FileInfo> SessionFiles(string dir)
         => Directory.EnumerateFiles(dir, "*.jsonl")
             .Where(f => PathUtil.IsUuid(Path.GetFileNameWithoutExtension(f)))
@@ -325,11 +297,8 @@ public sealed class ClaudeStore(AppConfig config)
     private sealed record Summary(int LineCount, string? FirstUserMessage, string? Cwd, string? GitBranch, string? Title);
 
     /// <summary>
-    /// Liste satiri icin gereken ozet. Ilk birkac yuz satiri ayristirmak yeterli;
-    /// tamamini JSON'a cevirmek 20 MB'lik oturumlarda listeyi kilitlerdi.
-    ///
-    /// İlk 300 satırdan sonra yalnız başlık kayıtları ayrıştırılır, çünkü
-    /// Claude sonradan verilen adı dosyanın sonuna ekler.
+    /// Builds a list summary from the first 300 lines. Keep looking for title records because Claude appends
+    /// renames to the end of the file.
     /// </summary>
     private static Summary Summarize(string path)
     {

@@ -2,24 +2,24 @@ namespace CliTools.Core.Sync;
 
 public enum MergeVerdict
 {
-    /// <summary>Iki taraf ayni; yapilacak is yok.</summary>
+    /// <summary>Both histories match. No changes are needed.</summary>
     InSync,
 
-    /// <summary>Sadece bir tarafta var, ilk kez aktarilacak.</summary>
+    /// <summary>Only one client has the conversation. Create the other copy.</summary>
     Create,
 
-    /// <summary>Claude ileride; yeni turlar Codex'e eklenecek.</summary>
+    /// <summary>Append new Claude turns to Codex.</summary>
     ForwardToCodex,
 
-    /// <summary>Codex ileride; yeni turlar Claude'a eklenecek.</summary>
+    /// <summary>Append new Codex turns to Claude.</summary>
     ForwardToClaude,
     RestoreCodexName,
     RestoreClaudeName,
 
-    /// <summary>Iki taraf da senkron sinirindan sonra ayri yollara gitmis.</summary>
+    /// <summary>Both histories diverged after their last common turn.</summary>
     Conflict,
 
-    /// <summary>Sohbet degil (asistan cevabi yok) veya okunamadi.</summary>
+    /// <summary>The session was unreadable or had no assistant response.</summary>
     Skipped,
 }
 
@@ -30,7 +30,7 @@ public sealed record MergePlan(
     int CodexTurns,
     string? Reason = null)
 {
-    /// <summary>Ileri sarmada tasinacak yeni tur sayisi.</summary>
+    /// <summary>Number of new turns to append during a fast-forward.</summary>
     public int NewTurns => Verdict switch
     {
         MergeVerdict.ForwardToCodex => ClaudeTurns - CommonTurns,
@@ -44,15 +44,9 @@ public sealed record MergePlan(
 }
 
 /// <summary>
-/// Iki tarafin tur imzalarini karsilastirip ne yapilacagina karar verir.
-///
-/// Eski model "kaynak sabit, ayna yeniden uretilir" idi ve aynada yapilan is
-/// sessizce eziliyordu. Burada aynanin turlari kaynagin ONEKI ise ileri sarilir
-/// (sadece yeni turlar eklenir), tersi ise ters yonde ileri sarilir, ikisi de
-/// ortak onekten sonra ayrisiyorsa cakisma bildirilir.
-///
-/// Echo korumasi da bu modelin dogal sonucu: senkron sinirindan geride kalan
-/// turlar asla yeniden tasinmaz, yani A->B->A dongusu olusamaz.
+/// Compares turn signatures in both directions. If one history is a prefix of the other, append only the missing
+/// turns. If both have diverged, report a conflict without writing. Never copy turns before the sync boundary
+/// back to their source.
 /// </summary>
 public static class MergePlanner
 {

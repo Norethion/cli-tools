@@ -8,8 +8,7 @@ using CliTools.Core.Util;
 namespace CliTools.Core.Tests;
 
 /// <summary>
-/// Ileri sarma motorunun uctan uca davranisi. Senaryolar arastirmadaki
-/// S1-S6 ile ayni; eski model bunlarin cogunda sessizce veri kaybediyordu.
+/// End-to-end fast-forward scenarios S1 through S6 cover cases where replacing a copy could lose work.
 /// </summary>
 public class SyncEngineTests
 {
@@ -20,7 +19,7 @@ public class SyncEngineTests
     private static SyncOptions Apply(bool force = false) => new() { Apply = true, Force = force };
     private static SyncOptions Preview() => new() { Apply = false };
 
-    // --------------------------------------------------------------- temel
+    // Basic behavior
 
     [Fact]
     public void FirstRun_TransfersClaudeSessionToCodex()
@@ -32,7 +31,7 @@ public class SyncEngineTests
 
         Assert.Equal(1, report.Counts.Created);
         Assert.Equal(0, report.Counts.Conflicts);
-        Assert.Equal(1, env.CountThreads()); // sablon kayitli degil, yalnizca yeni thread
+        Assert.Equal(1, env.CountThreads()); // Only the new thread is registered.
     }
 
     [Theory]
@@ -170,7 +169,7 @@ public class SyncEngineTests
         Assert.True(second.Counts.InSync >= 1);
     }
 
-    // ------------------------------------------------------- S1 / S2 ileri sarma
+    // S1 and S2. Fast-forward
 
     [Fact]
     public void S1_ClaudeContinued_ForwardsOnlyTheNewTurnToCodex()
@@ -187,15 +186,14 @@ public class SyncEngineTests
         Assert.Equal(SyncDirection.ClaudeToCodex, item.Direction);
         Assert.Equal(1, item.NewTurns);
 
-        // Ucuncu kosuda is kalmamali: su isareti ilerledi.
+        // Advancing the shared turn count should leave the third run with no work.
         Assert.Equal(0, env.Sync.Run(Apply()).Counts.Forwarded);
     }
 
     [Fact]
     public void S2_CodexSideContinued_ForwardsBackToClaude()
     {
-        // Eski model bunu hic gormuyordu; ayna kaynak sayilmadigi icin
-        // Codex tarafinda yapilan is bir sonraki kosuda eziliyordu.
+        // Work added on the Codex side must survive the next sync back to Claude.
         using var env = new SyncEnvironment();
         env.WriteClaudeSession("D--proj", SessionA, @"D:\proj", ("soru", "cevap"));
         var first = env.Sync.Run(Apply());
@@ -207,7 +205,7 @@ public class SyncEngineTests
         Assert.Equal(1, report.Counts.Forwarded);
         Assert.Equal(SyncDirection.CodexToClaude, Assert.Single(report.Items).Direction);
 
-        // Claude dosyasinda yeni tur gorunmeli.
+        // The new turn should appear in the Claude file.
         var claude = ConversationReader.ReadClaude(env.ClaudeSessionPath("D--proj", SessionA));
         Assert.Equal(2, claude.TurnCount);
         Assert.Contains(claude.Turns, t => t.UserText == "codexte devam");
@@ -245,7 +243,7 @@ public class SyncEngineTests
         AppendCodexTurn(rollout, "codexte devam", "cevap 2");
         env.Sync.Run(Apply());
 
-        // Su isareti sayesinde tasinan tur geri yollanmiyor.
+        // The updated turn count prevents copying the same turn back.
         for (var i = 0; i < 3; i++)
         {
             var again = env.Sync.Run(Apply());
@@ -254,7 +252,7 @@ public class SyncEngineTests
         }
     }
 
-    // ------------------------------------------------------------ S3 cakisma
+    // S3. Conflicts
 
     [Fact]
     public void S3_BothSidesContinued_IsReportedAsConflictAndNothingIsWritten()
@@ -273,7 +271,7 @@ public class SyncEngineTests
         Assert.Equal(1, report.Counts.Conflicts);
         Assert.Empty(report.Items);
         Assert.Single(report.Conflicts);
-        // Hicbir sey yazilmamis olmali.
+        // Neither side should have changed.
         Assert.Equal(before, File.ReadAllText(rollout));
     }
 
@@ -302,7 +300,7 @@ public class SyncEngineTests
         Assert.True(File.Exists(rollout));
         Assert.True(File.Exists(claudePath));
 
-        // Bag koptugu icin iki taraf da artik bagimsiz; cakisma bildirilmemeli.
+        // Unlinked conversations are independent and must no longer conflict.
         var after = env.Sync.Run(Preview());
         Assert.Equal(0, after.Counts.Conflicts);
     }
@@ -321,7 +319,7 @@ public class SyncEngineTests
         Assert.Equal(1, report.Counts.Created);
     }
 
-    // -------------------------------------------------------- S4 / S5 silme
+    // S4 and S5. Deletion
 
     [Fact]
     public void S4_RemovedMirror_IsNotRecreated()
@@ -364,7 +362,7 @@ public class SyncEngineTests
         Assert.True(File.Exists(mine));
     }
 
-    // ------------------------------------------------------------ dayaniklilik
+    // Recovery
 
     [Fact]
     public void StateFileLoss_DoesNotDuplicate_BecauseIdIsEmbeddedInTheFiles()
@@ -374,7 +372,7 @@ public class SyncEngineTests
         env.Sync.Run(Apply());
         var threadsBefore = env.CountThreads();
 
-        // Durum dosyasi bozulsa bile dosyalardaki kimlik eslesmeyi kurtarmali.
+        // Embedded IDs should recover the pair even when state is corrupt.
         File.Delete(env.Config.SyncStatePath);
 
         var after = env.Sync.Run(Apply());
@@ -405,8 +403,7 @@ public class SyncEngineTests
     {
         using var env = new SyncEnvironment();
         env.WriteClaudeSession("D--proj", SessionA, @"D:\proj", ("claudedan", "cevap"));
-        // Sablon Codex'in kendi urettigi bir rollout'tan geliyor; hicbiri yoksa
-        // bulunamaz. Bu beklenen bir durum, kosuyu dusurmemeli.
+        // A missing native Codex rollout leaves no template. Handle this without aborting the run.
         foreach (var f in Directory.EnumerateFiles(env.Config.CodexSessionsDir, "*.jsonl",
                      SearchOption.AllDirectories))
             File.Delete(f);
@@ -414,12 +411,11 @@ public class SyncEngineTests
         var report = env.Sync.Run(new SyncOptions { Apply = true });
 
         Assert.Contains(report.Errors, e => e.Contains("session_meta", StringComparison.Ordinal));
-        // Durum dosyasi yazilmis olmali: yazilmazsa o ana kadar uygulanan is
-        // kayda gecmez ve bir sonraki kosuda kopya uretir.
+        // Persist completed work even after a failure to avoid duplicate transfers on the next run.
         Assert.True(File.Exists(env.Config.SyncStatePath));
     }
 
-    // ------------------------------------------------------------------ es
+    // Paired sessions
 
     [Fact]
     public void Counterparts_ReportsTheOtherSideOfEachPair()
@@ -433,7 +429,7 @@ public class SyncEngineTests
         Assert.Equal(AgentKind.Codex, mate.Side);
         Assert.True(File.Exists(mate.Path));
 
-        // Ters yonde de bulunmali, anahtar karsi tarafin yerel kimligi.
+        // Reverse lookup uses the other client's local ID.
         var fromCodex = env.Sync.Counterparts(AgentKind.Codex);
         Assert.Equal(SessionA, Assert.Contains(mate.NativeId, fromCodex).NativeId);
     }
@@ -448,8 +444,7 @@ public class SyncEngineTests
 
         File.Delete(mate.Path);
 
-        // Var olmayan bir dosyayi silmeyi teklif etmenin anlami yok; kayit
-        // haritada kalir ama Exists bunu soyler.
+        // Keep the mapping but use Exists to avoid offering deletion of a missing file.
         Assert.False(env.Sync.Counterparts(AgentKind.Claude)[SessionA].Exists);
     }
 
@@ -471,17 +466,17 @@ public class SyncEngineTests
         var mate = env.Sync.Counterparts(AgentKind.Claude)[SessionA];
         var before = env.Sync.LoadState().Pairs.Count;
 
-        // Tek taraf duruyorken kayit korunmali: esitleme onu geri uretecek.
+        // Keep the pair while either side remains so sync can restore the missing copy.
         File.Delete(env.ClaudeSessionPath("D--proj", SessionA));
         Assert.Equal(0, env.Sync.ForgetPairs(AgentKind.Claude, [SessionA]));
         Assert.Equal(before, env.Sync.LoadState().Pairs.Count);
 
-        // Iki taraf da gidince satir olu kalir, dusurulmeli.
+        // Drop the pair when both files are gone.
         File.Delete(mate.Path);
         Assert.Equal(1, env.Sync.ForgetPairs(AgentKind.Claude, [SessionA]));
         Assert.Equal(before - 1, env.Sync.LoadState().Pairs.Count);
 
-        // Bilinmeyen kimlik ve bos liste dosyaya dokunmamali.
+        // Unknown IDs and empty selections should leave the file untouched.
         Assert.Equal(0, env.Sync.ForgetPairs(AgentKind.Claude, ["yok-boyle-bir-oturum"]));
         Assert.Equal(0, env.Sync.ForgetPairs(AgentKind.Claude, []));
     }
@@ -494,12 +489,11 @@ public class SyncEngineTests
         env.Sync.Run(Apply());
         var mate = env.Sync.Counterparts(AgentKind.Claude)[SessionA];
 
-        // Panel disinda silme: eslesme kaydi bozulmadigi icin bir sonraki kosu
-        // eksik tarafi yeniden uretiyordu.
+        // External deletion leaves the pair intact, allowing sync to recreate the missing file.
         File.Delete(mate.Path);
         Assert.Equal(1, env.Sync.Run(Apply()).Counts.Created);
 
-        // Uzlastirdiktan sonra ayni silme tekrarlansa da geri gelmemeli.
+        // Reconciliation must prevent restoration even on subsequent runs.
         File.Delete(env.Sync.Counterparts(AgentKind.Claude)[SessionA].Path);
         var result = env.Sync.Reconcile();
         Assert.Equal(1, result.Marked);
@@ -518,7 +512,7 @@ public class SyncEngineTests
         env.Sync.Run(Apply());
         var mate = env.Sync.Counterparts(AgentKind.Claude)[SessionA];
 
-        // Iki taraf da elle silinmis: isaretlenecek bir sey yok, satir dusmeli.
+        // When both sides were manually deleted, drop the row entirely.
         File.Delete(mate.Path);
         File.Delete(env.ClaudeSessionPath("D--proj", SessionA));
         var result = env.Sync.Reconcile();
@@ -527,7 +521,7 @@ public class SyncEngineTests
         Assert.Equal(1, result.Dropped);
         Assert.Equal(0, result.Remaining);
 
-        // Bos tabloda tekrar calistirmak hicbir sey yapmamali.
+        // Running again on an empty table should have no effect.
         var again = env.Sync.Reconcile();
         Assert.Equal(0, again.Marked);
         Assert.Equal(0, again.Dropped);
@@ -557,9 +551,8 @@ public class SyncEngineTests
         var mate = env.Sync.Counterparts(AgentKind.Claude)[SessionA];
         var before = env.Sync.LoadState().Pairs.Count;
 
-        // Karsi taraf daha once gitmis. Eslesme yine de dusmeli (yoksa o satiri
-        // hicbir sey toplamiyor) ama "esini de sil" isaretli olsa bile dosyasi
-        // olmayan esi silmeye kalkip hata yazmamali.
+        // Drop the stale pair without trying to delete its missing partner, even when paired deletion is
+        // selected.
         File.Delete(mate.Path);
         var result = env.Deleter.Delete(AgentKind.Claude, [new SessionRef("D--proj", SessionA)],
             alsoPeer: true);
@@ -578,8 +571,7 @@ public class SyncEngineTests
         env.Sync.Run(Apply());
         var mate = env.Sync.Counterparts(AgentKind.Claude)[SessionA];
 
-        // Dosya silinse bile kayit haritada kalir; varlik kontrolu cagirana ait
-        // ve yalnizca ekranda gorunen satirlar icin yapiliyor.
+        // Keep the entry in the map and let the caller check existence for visible rows only.
         File.Delete(mate.Path);
         Assert.True(env.Sync.Counterparts(AgentKind.Claude).ContainsKey(SessionA));
         Assert.False(env.Sync.Counterparts(AgentKind.Claude)[SessionA].Exists);
@@ -593,8 +585,7 @@ public class SyncEngineTests
         env.WriteClaudeSession("D--proj", "5031c28c-ea64-44c4-a7f9-4de0f651b3aa", @"D:\proj", ("iki", "cevap"));
         env.WriteClaudeSession("D--proj", "6031c28c-ea64-44c4-a7f9-4de0f651b3aa", @"D:\proj", ("uc", "cevap"));
 
-        // Onizlemedeki anahtarlardan biri seciliyor. Anahtar Claude oturum
-        // kimligiyle basliyor, hangi satir oldugu buradan belli.
+        // Select one preview key by its Claude session ID prefix.
         var preview = env.Sync.Run(new SyncOptions { Apply = false });
         Assert.Equal(3, preview.Counts.Created);
         var picked = preview.Items
@@ -607,7 +598,7 @@ public class SyncEngineTests
         });
 
         Assert.Equal(1, applied.Counts.Created);
-        // Kalan ikisi hala bekliyor, atlanmis olmalari onlari kaybettirmemeli.
+        // Both unselected items must remain pending.
         Assert.Equal(2, env.Sync.Run(new SyncOptions { Apply = false }).Counts.Created);
     }
 
@@ -617,8 +608,7 @@ public class SyncEngineTests
         using var env = new SyncEnvironment();
         env.WriteClaudeSession("D--proj", SessionA, @"D:\proj", ("bir", "cevap"));
 
-        // Kullanici tabloda her satirin isaretini kaldirmis: bos kume "hicbiri"
-        // demek, "hepsi" degil. Ters yorumlansa istemedigi seyi yazardik.
+        // An empty selection means the user unchecked every row. Do not write anything.
         var report = env.Sync.Run(new SyncOptions { Apply = true, Selected = new HashSet<string>() });
 
         Assert.Equal(0, report.Counts.Created);
@@ -631,8 +621,7 @@ public class SyncEngineTests
         using var env = new SyncEnvironment();
         env.WriteClaudeSession("D--proj", SessionA, @"D:\proj", ("bir", "cevap"));
 
-        // Anahtar iki kosu arasinda ayni kalmali; conversationId ilk aktarimda
-        // heniz uretilmedigi icin ona bagli olamaz.
+        // The key must stay stable across runs before the first transfer generates a conversationId.
         var first = env.Sync.Run(new SyncOptions { Apply = false }).Items.Single();
         var second = env.Sync.Run(new SyncOptions { Apply = false }).Items.Single();
 
@@ -650,7 +639,7 @@ public class SyncEngineTests
         var report = env.Sync.Run(Preview());
 
         Assert.Equal(1, report.Counts.Created);
-        Assert.Equal(0, env.CountThreads()); // onizleme hicbir kayit yazmamali
+        Assert.Equal(0, env.CountThreads()); // Preview must not write any threads.
     }
 
     [Fact]
@@ -668,7 +657,7 @@ public class SyncEngineTests
         Assert.Equal(0, report.Counts.Created);
     }
 
-    // --------------------------------------------------------------- yardimci
+    // Helpers
 
     private static string FindCodexRollout(SyncEnvironment env, SyncReport report)
     {

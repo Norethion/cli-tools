@@ -20,9 +20,9 @@ public static class AgentKindExtensions
     };
 }
 
-/// <summary>Bir calisma dizini altindaki oturum grubu.</summary>
-/// <param name="Name">Yonlendirmede kullanilan kodlanmis ad (klasor adi).</param>
-/// <param name="Cwd">Gercek calisma dizini; ekranda bu gosterilir.</param>
+/// <summary>Sessions grouped by working directory.</summary>
+/// <param name="Name">Encoded directory name used for routing.</param>
+/// <param name="Cwd">Working directory shown on screen.</param>
 public sealed record ProjectInfo(
     string Name,
     string Path,
@@ -31,17 +31,11 @@ public sealed record ProjectInfo(
     DateTimeOffset? Latest,
     string? Cwd = null)
 {
-    /// <summary>
-    /// Ekranda gorunen ad. Kodlanmis klasor adi iki tarafta ayni degil (Claude
-    /// bazen "d--", bazen "D--" ile olusturuyor) ve okunakli da degil; ham yol
-    /// varsa onu gosteriyoruz, boylece ayni proje iki sekmede ayni yaziyor.
-    /// </summary>
+    /// <summary>Prefer the original path because encoded directory names can differ between clients.</summary>
     public string Display => string.IsNullOrEmpty(Cwd) ? Name : NormalizeDrive(Cwd);
 
     /// <summary>
-    /// Surucu harfini buyutur. Ayni dizin bir tarafta "D:\", digerinde "d:\"
-    /// olarak kayitli olabiliyor; Windows ikisini ayni yere cozuyor ama yan
-    /// yana farkli iki proje gibi duruyorlar.
+    /// Normalize drive letters to uppercase so both tabs display the same Windows directory consistently.
     /// </summary>
     private static string NormalizeDrive(string path)
         => path.Length >= 2 && path[1] == ':' && char.IsLower(path[0])
@@ -49,14 +43,11 @@ public sealed record ProjectInfo(
             : path;
 }
 
-/// <summary>Siralama icin proje adi ve son kullanim; boyut hesabi yapilmaz.</summary>
+/// <summary>Project name and last activity for sorting without calculating sizes.</summary>
 public sealed record ProjectStamp(string Name, DateTimeOffset? Latest);
 
 /// <summary>
-/// Iki sekmenin proje listesini ayni sirada gostermek icin ortak siralama.
-/// Sira, projenin IKI taraftaki en son kullanimindan buyuk olanina gore; boylece
-/// bir projeyi Claude sekmesinde nerede gorduysen Codex sekmesinde de aralarinda
-/// ayni yerde bulursun. Ad karsilastirmasi harf buyuklugune duyarsiz.
+/// Orders both tabs by the most recent activity across either client, matching project names case-insensitively.
 /// </summary>
 public static class ProjectOrder
 {
@@ -88,16 +79,16 @@ public sealed record SessionInfo
     public bool HasSubagents { get; init; }
     public bool IsRunning { get; init; }
     public DateTimeOffset? Modified { get; init; }
-    /// <summary>Claude tarafinda satir sayisi; Codex tarafinda null (bkz. Tokens).</summary>
+    /// <summary>Claude transcript line count. Null for Codex, which provides Tokens instead.</summary>
     public int? LineCount { get; init; }
-    /// <summary>Codex state veritabanindan gelen token sayaci.</summary>
+    /// <summary>Token count from the Codex state database.</summary>
     public long Tokens { get; init; }
     public string? Preview { get; init; }
     public string? Cwd { get; init; }
     public string? GitBranch { get; init; }
     public string? Title { get; init; }
     public string? Model { get; init; }
-    /// <summary>Kayit var ama rollout/jsonl dosyasi diskte yok.</summary>
+    /// <summary>The session exists in the index but its rollout or transcript file is missing.</summary>
     public bool Missing { get; init; }
 }
 
@@ -115,8 +106,7 @@ public sealed record ContentBlock(BlockKind Kind, string Text, string? Name = nu
 public sealed record ChatMessage(string Role, DateTimeOffset? Timestamp, IReadOnlyList<ContentBlock> Content);
 
 /// <summary>
-/// Onizlemede gosterilen mesajlar. <paramref name="Total"/> dosyadaki TUM
-/// mesaj sayisi: liste sayfalandigi icin ikisi ayni olmayabilir.
+/// Messages on the current preview page. <paramref name="Total"/> counts all messages in the file.
 /// </summary>
 public sealed record SessionTranscript(
     IReadOnlyList<ChatMessage> Messages,

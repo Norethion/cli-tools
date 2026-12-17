@@ -17,7 +17,7 @@ public class ConversationReaderTests : IDisposable
 
     private static string Q(string s) => System.Text.Json.JsonSerializer.Serialize(s);
 
-    // ---------------------------------------------------------------- Claude
+    // Claude
 
     private static string CUser(string ts, string text)
         => "{\"type\":\"user\",\"timestamp\":\"" + ts + "\",\"cwd\":\"D:\\\\p\"," +
@@ -59,8 +59,8 @@ public class ConversationReaderTests : IDisposable
     [Fact]
     public void Claude_ToolResultCarriedAsUserRole_DoesNotStartANewTurn()
     {
-        // Claude tool sonuclarini user rolunde tasiyor. Yeni tur sayarsak
-        // tek bir sohbet turu ikiye bolunur ve iki taraf asla eslesmez.
+        // Claude uses the user role for tool results. Treating a result as a new turn would split the
+        // conversation and break matching.
         var path = Write("a.jsonl",
             CUser("2026-08-01T10:00:00.000Z", "diski kontrol et"),
             CAssistantTool("2026-08-01T10:00:01.000Z", "Bash", "toolu_1", "df -h"),
@@ -132,7 +132,7 @@ public class ConversationReaderTests : IDisposable
         Assert.Equal(id, ConversationReader.ReadClaude(path).ConversationId);
     }
 
-    // ----------------------------------------------------------------- Codex
+    // Codex
 
     private static string XMeta(string ts, string cwd)
         => "{\"timestamp\":\"" + ts + "\",\"type\":\"session_meta\",\"payload\":{\"cwd\":" + Q(cwd) + "}}";
@@ -191,13 +191,12 @@ public class ConversationReaderTests : IDisposable
         Assert.Equal(id, ConversationReader.ReadCodex(path).ConversationId);
     }
 
-    // -------------------------------------------------------------- ortak
+    // Shared behavior
 
     [Fact]
     public void SameConversationInBothFormats_ProducesIdenticalSignatures()
     {
-        // Ileri sarmanin tamami buna dayaniyor: ayni sohbet iki formatta da
-        // ayni imzayi vermezse her kosuda sahte cakisma cikar.
+        // Both formats must yield the same signatures for fast-forward sync to work without false conflicts.
         var claude = Write("same-c.jsonl",
             CUser("2026-08-01T10:00:00.000Z", "diski kontrol et"),
             CAssistantTool("2026-08-01T10:00:01.000Z", "exec", "toolu_1", "df -h"),
@@ -217,7 +216,7 @@ public class ConversationReaderTests : IDisposable
         var a = ConversationReader.ReadClaude(claude);
         var b = ConversationReader.ReadCodex(codex);
 
-        // Zaman damgalari ve call id'ler farkli, imza ayni olmali.
+        // Different timestamps and call IDs must produce the same signature.
         Assert.Equal(a.Signatures, b.Signatures);
         Assert.Equal(MergeVerdict.InSync, MergePlanner.Plan(a.Signatures, b.Signatures).Verdict);
     }
@@ -243,9 +242,7 @@ public class ConversationReaderTests : IDisposable
     [Fact]
     public void Signature_IgnoresJsonFormattingInToolArguments()
     {
-        // Iki CLI ayni belgeyi farkli bosluklarla yaziyor:
-        // Codex {"command": "df -h"}, Claude {"command":"df -h"}.
-        // Bicimlendirme imzaya girerse her kosuda sahte cakisma cikar.
+        // Whitespace in tool argument JSON varies across clients and must not affect signatures.
         var compact = new ConversationTurn("s",
             [new TurnBlock(TurnBlockKind.ToolCall, """{"command":"df -h"}""", "exec")], 0, 0);
         var spaced = new ConversationTurn("s",
@@ -279,8 +276,7 @@ public class ConversationReaderTests : IDisposable
     [Fact]
     public void Signature_HandlesNonJsonToolArguments()
     {
-        // Codex custom_tool_call bazen duz metin tasiyor; parse edilemeyince
-        // metnin kendisi kullanilmali, patlamamali.
+        // Fall back to plain text for non-JSON arguments in Codex custom_tool_call records.
         var a = new ConversationTurn("s",
             [new TurnBlock(TurnBlockKind.ToolCall, "duz metin argüman", "exec")], 0, 0);
 

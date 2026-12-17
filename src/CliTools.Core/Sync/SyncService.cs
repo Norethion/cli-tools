@@ -10,16 +10,9 @@ using Microsoft.Data.Sqlite;
 namespace CliTools.Core.Sync;
 
 /// <summary>
-/// Claude Code ve Codex sohbetlerini iki yonlu esitler.
-///
-/// Model "ileri sarma": her kosuda iki taraf da ayristirilir ve tur imzalari
-/// karsilastirilir. Bir taraf digerinin onekiyse yalnizca yeni turlar EKLENIR
-/// (dosya baştan yazilmaz; iki CLI de devam ederken ayni dosyaya ekliyor).
-/// Ortak onekten sonra ikisi de ayrisiyorsa hicbir sey yazilmaz, cakisma
-/// bildirilir ve karari kullanici verir.
-///
-/// Echo korumasi ayri bir mekanizma degil: su isaretinin (SyncedTurns) gerisi
-/// asla yeniden tasinmadigi icin A->B->A dongusu olusamaz.
+/// Synchronizes Claude Code and Codex conversations in either direction. Append only new turns when one history
+/// is a prefix of the other. Report conflicts without writing when both have diverged. SyncedTurns prevents
+/// previously synced turns from being copied back.
 /// </summary>
 public sealed class SyncService(
     AppConfig config,
@@ -33,15 +26,12 @@ public sealed class SyncService(
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    /// <summary>
-    /// Ayni anda iki esitleme calisirsa biri digerinin durum dosyasini ezer.
-    /// Panel iki sekmeden acilabildigi icin bu gercek bir ihtimal.
-    /// </summary>
+    /// <summary>Serialize sync runs so two browser tabs cannot overwrite each other's state.</summary>
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     private string CachePath => config.SyncStatePath + ".cache";
 
-    // ------------------------------------------------------------------ kosu
+    // Sync run
 
     public SyncReport Run(SyncOptions options)
     {
@@ -87,7 +77,7 @@ public sealed class SyncService(
                 var claude = side.Claude;
                 var codex = side.Codex;
 
-                // Codex'in kendi gizledigi alt-ajan thread'leri sohbet degil.
+                // Exclude subagent threads that Codex hides from its conversation list.
                 if (claude is null && codex is null) continue;
                 if (claude?.IsConversation != true && codex?.IsConversation != true)
                 {
@@ -95,7 +85,7 @@ public sealed class SyncService(
                     continue;
                 }
 
-                // Kullanici o tarafi bilerek kaldirdiysa geri yazma.
+                // Honor the user's decision to remove this side.
                 if (pair is not null && claude is null && pair.IsRemoved(AgentKind.Claude) && !options.Force)
                 {
                     counts.Removed++;
@@ -113,13 +103,11 @@ public sealed class SyncService(
                     plan = plan with { Verdict = NameRepair(side, thread, options.Only) };
                 var item = Describe(side, plan);
 
-                // Yon kisiti ileri sarmalarin yaninda ILK aktarimi da kapsar;
-                // ikisinin de yonunu SyncItem.Direction hesapliyor.
+                // SyncItem.Direction applies the same direction filter to initial transfers and fast-forwards.
                 if (options.Only is { } only && item.Direction is { } flow && only != flow) continue;
 
-                // Kullanici tabloda satir sectiyse yalnizca onlar islenir.
-                // Yalniz IS satirlarina bakiyoruz: guncel olan bir eslesme
-                // secilmemis diye atlanirsa su isareti guncellenmez.
+                // Apply selection only to actionable rows. Matching pairs still need their shared turn count
+                // updated.
                 if (plan.IsWork && options.Selected is { } picked && !picked.Contains(item.Key)) continue;
 
                 if (options.Apply && options.Only != SyncDirection.CodexToClaude && codex is not null
@@ -149,9 +137,8 @@ public sealed class SyncService(
                         continue;
 
                     case MergeVerdict.Conflict when pair?.LegacyOrigin is { } legacy:
-                        // Eski kayipli yazicidan gelen ayna kaynagiyla dogal olarak
-                        // eslesmiyor. Bu bir kullanici cakismasi degil; ayna
-                        // yedeklenip atiliyor ve tam sadakatle yeniden uretiliyor.
+                        // Older copies lost some details during transfer. Back up the old copy and rebuild it in
+                        // full instead of reporting a conflict.
                         counts.Upgraded++;
                         if (!options.Apply) continue;
                         try
@@ -208,10 +195,8 @@ public sealed class SyncService(
                 {
                     ApplyOne(side, plan, options, ctx);
                 }
-                // InvalidOperationException da buraya dahil: eksik session_meta
-                // sablonu bilerek firlatilan, beklenen bir durum. Filtrede
-                // olmadigi icin tum kosuyu dusuruyor ve asagidaki SaveState hic
-                // calismiyordu; o ana kadar yazilmis ne varsa kayda gecmiyordu.
+                // Missing session_meta templates raise InvalidOperationException. Handle failures per row so
+                // SaveState still records completed writes.
                 catch (Exception e) when (e is IOException or JsonException or SqliteException
                                               or UnauthorizedAccessException or InvalidOperationException)
                 {
@@ -280,13 +265,12 @@ public sealed class SyncService(
     {
         var (state, cache, threadsById, version, nowSec) =
             (ctx.State, ctx.Cache, ctx.ThreadsById, ctx.Version, ctx.NowSec);
-        // NewPair genisligi zaten yaziyor; var olan eslesmede de kullanicinin
-        // bu kosudaki secimi gecerli.
+        // Apply the requested transfer width to existing pairs as NewPair does for new ones.
         var width = options.Width;
         var pair = side.Pair ?? NewPair(side, state, width);
         pair.Width = width;
 
-        // Yazmadan once icerik lazim; onbellek yalnizca imza tutuyor.
+        // Reparse before writing because the cache only holds signatures.
         var claude = side.Claude is null ? null : Load(side.Claude, AgentKind.Claude, null);
         var codex = side.Codex is null
             ? null
@@ -310,8 +294,7 @@ public sealed class SyncService(
                 pair.ClaudeSessionId = claude.NativeId;
                 pair.SyncedTurns = claude.TurnCount;
                 pair.CodexRemovedAt = 0;
-                // Kimlik kaynak dosyaya da yazilir: durum dosyasi kaybolursa
-                // eslesme yine kurulur, her sey yeniden aktarilmaz.
+                // Embed the ID in the source too, so losing the state file does not trigger duplicate transfers.
                 if (ConversationLink.AppendTo(claude.Path, AgentKind.Claude, pair.ConversationId,
                         claude.NativeId, threadId, Jsonl.Iso(nowSec * 1000)))
                     cache.Forget(claude.Path);
@@ -362,10 +345,7 @@ public sealed class SyncService(
             CodexThreadWriter.RestoreName(ctx.Db(), stateDb.SessionIndexPath, pair.CodexThreadId!, title);
     }
 
-    /// <summary>
-    /// Eski surumun urettigi aynayi yedekleyip kaldirir; bir sonraki kosuda
-    /// tam sadakatle yeniden uretilir.
-    /// </summary>
+    /// <summary>Backs up and removes a legacy copy for a full rebuild on the next run.</summary>
     private static void DropStaleMirror(SyncPair pair, string legacyOrigin, SignatureCache cache, long nowSec)
     {
         var mirrorIsCodex = legacyOrigin == "claude";
@@ -434,18 +414,13 @@ public sealed class SyncService(
 
     private static string Short(string id) => id.Length > 8 ? id[..8] : id;
 
-    // ------------------------------------------------------------- toplama
+    // Collecting conversations
 
     private sealed record Side(SyncPair? Pair, Conversation? Claude, Conversation? Codex);
 
     /// <summary>
-    /// Tek bir kosu boyunca yasayan durum. Onceden bunlar RunLocked'in yerel
-    /// degiskenleriydi ve ApplyOne'a iki tanesi `ref` ile geciyordu; `ref`
-    /// parametreler lambda'ya kapatilamadigi icin acan ile kapatanin kim
-    /// oldugunu gormek 140 satirlik bir metodu bastan okumayi gerektiriyordu.
-    ///
-    /// SQLite baglantisi ve yedegi TEMBEL: yalnizca Codex tarafina gercekten
-    /// yazilacaksa aciliyor, kuru calisma hic dokunmuyor.
+    /// State shared by a single sync run. Open the SQLite write connection and create a backup only when writing
+    /// to Codex. Previews need neither.
     /// </summary>
     private sealed class RunContext(
         CodexStateDb stateDb,
@@ -464,7 +439,7 @@ public sealed class SyncService(
         public IReadOnlyDictionary<string, CodexThread> ThreadsById { get; } = threadsById;
         public string Version { get; } = version;
         public long NowSec { get; } = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        /// <summary>Yazilabilir baglanti; ilk istekte acilir ve yedegi alinir.</summary>
+        /// <summary>Opens the write connection and backs up the database on first use.</summary>
         public SqliteConnection Db()
         {
             if (_connection is not null) return _connection;
@@ -474,9 +449,7 @@ public sealed class SyncService(
         }
 
         /// <summary>
-        /// session_meta sablonu. Arama 200 dosyaya kadar tariyor, o yuzden
-        /// sonucu BASARISIZLIK dahil hatirliyoruz; yoksa sablon yokken her
-        /// satir icin yeniden taranirdi.
+        /// Cache the session_meta lookup even when it fails. Each scan can inspect up to 200 files.
         /// </summary>
         public JsonObject RequireTemplate()
         {
@@ -493,9 +466,8 @@ public sealed class SyncService(
     }
 
     /// <summary>
-    /// Iki tarafi da tarayip eslesmis/eslesmemis butun sohbetleri cikarir.
-    /// Eslestirme sirasi: dosyaya gomulu conversationId, sonra durum dosyasindaki
-    /// yol/id esleşmesi.
+    /// Collects paired and unpaired conversations from both clients using saved pairs and embedded conversation
+    /// IDs.
     /// </summary>
     private List<Side> Collect(SignatureCache cache, SyncState state,
         out Dictionary<string, CodexThread> threadsById)
@@ -513,8 +485,8 @@ public sealed class SyncService(
         {
             foreach (var thread in stateDb.ListThreads())
             {
-                // Gorunurluk ve rollout kurallari CodexThread/CodexStateDb'de:
-                // panel neyi sohbet sayiyorsa motor da onu saymali.
+                // Reuse CodexThread and CodexStateDb visibility checks so sync sees the same conversations as
+                // the dashboard.
                 if (!thread.IsVisible) continue;
                 if (stateDb.ResolveRollout(thread) is not { } rollout) continue;
 
@@ -528,7 +500,7 @@ public sealed class SyncService(
         var usedClaude = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var usedCodex = new HashSet<string>(StringComparer.Ordinal);
 
-        // 1) Durum dosyasindaki mevcut ciftler
+        // 1. Existing pairs in the state file.
         foreach (var pair in state.Pairs)
         {
             Conversation? claude = null, codex = null;
@@ -540,7 +512,7 @@ public sealed class SyncService(
             sides.Add(new Side(pair, claude, codex));
         }
 
-        // 2) Dosyaya gomulu kimlikle eslesenler (durum dosyasi kaybolsa bile calisir)
+        // 2. Embedded IDs recover pairs even if the state file was lost.
         var byConversation = new Dictionary<string, Side>(StringComparer.Ordinal);
         foreach (var (path, conv) in claudeByPath)
         {
@@ -559,7 +531,7 @@ public sealed class SyncService(
         }
         sides.AddRange(byConversation.Values);
 
-        // 3) Kalanlar: henuz eslesmemis tek tarafli sohbetler
+        // 3. Remaining conversations exist on only one side.
         foreach (var (path, conv) in claudeByPath)
             if (!usedClaude.Contains(path)) sides.Add(new Side(null, conv, null));
         foreach (var (id, conv) in codexById)
@@ -578,11 +550,10 @@ public sealed class SyncService(
             .Order(StringComparer.Ordinal)];
     }
 
-    // ------------------------------------------------------------- kaldirma
+    // Removing transfers
 
     /// <summary>
-    /// Bir taraftaki aktarimlari kaldirir. Kayit mezar tasiyla kalir, bir
-    /// sonraki kosu bunlari "eksik" sanip geri yazmaz.
+    /// Removes transfers from one side and records the removal so the next run will not recreate them.
     /// </summary>
     public RemoveImportsResult RemoveImports(AgentKind side)
     {
@@ -615,8 +586,8 @@ public sealed class SyncService(
                     continue;
                 }
 
-                // Durum kaydina korkorune guvenmiyoruz: dosya bizim urettigimiz
-                // baglanti satirini tasimiyorsa kullanicinin kendi oturumudur.
+                // Require a creation marker in the file itself before deleting it. The state record alone cannot
+                // prove ownership.
                 if (!ConversationLink.WasCreatedByUs(path, side))
                 {
                     errors.Add($"{System.IO.Path.GetFileName(path)}: aktarim izi yok, atlandi");
@@ -655,9 +626,9 @@ public sealed class SyncService(
         else pair.ClaudeRemovedAt = nowSec;
     }
 
-    // -------------------------------------------------------------- cakisma
+    // Conflict resolution
 
-    /// <summary>Cakismayi kullanicinin verdigi karara gore cozer.</summary>
+    /// <summary>Resolves the conflict using the user's choice.</summary>
     public string Resolve(string conversationId, ConflictResolution resolution)
     {
         _gate.Wait();
@@ -672,7 +643,7 @@ public sealed class SyncService(
 
             if (resolution == ConflictResolution.Fork)
             {
-                // Iki sohbet de yasamaya devam eder, sadece bagi koparilir.
+                // Preserve both conversations and remove only their link.
                 state.Pairs.Remove(pair);
                 SaveState(state);
                 return "Eşleşme koparıldı; iki sohbet bağımsız devam ediyor.";
@@ -684,7 +655,7 @@ public sealed class SyncService(
             if (sourcePath is null || !File.Exists(sourcePath))
                 throw new FileNotFoundException("kazanan taraf diskte yok");
 
-            // Kaybeden tarafi silip bastan uretiyoruz; once yedek.
+            // Back up the side that will be replaced before rebuilding it.
             if (targetPath is not null && File.Exists(targetPath))
             {
                 var backup = $"{targetPath}.conflict-{nowSec}";
@@ -723,11 +694,8 @@ public sealed class SyncService(
     }
 
     /// <summary>
-    /// Verilen taraftaki oturumlarin karsi taraftaki esleri, o taraftaki yerel
-    /// kimlige gore. Yalnizca durum dosyasini okur, diske hic bakmaz; sohbet
-    /// listesi cizilirken cagrilabilecek kadar ucuz. Esin gercekten durup
-    /// durmadigini soran SyncCounterpart.Exists, yalnizca cizilen satirlar
-    /// icin: 285 kaydin hepsine bakmak bu sekmeyi bosuna yavaslatiyordu.
+    /// Maps local session IDs to partners using only the state file. Defer disk checks to SyncCounterpart.Exists
+    /// for visible rows.
     /// </summary>
     public IReadOnlyDictionary<string, SyncCounterpart> Counterparts(AgentKind side)
     {
@@ -740,16 +708,8 @@ public sealed class SyncService(
     }
 
     /// <summary>
-    /// Eslesme tablosunu diskle karsilastirir: elle silinmis taraflari
-    /// "kaldirildi" diye isaretler, iki tarafi da gitmis satirlari dusurur.
-    ///
-    /// Panel disinda silinen sohbetler icin sart. Eslesme kaydi bozulmadigi
-    /// icin bir sonraki kosu eksik tarafi MergeVerdict.Create ile yeniden
-    /// uretiyor, yani kullanicinin sildigi sohbet geri geliyordu. Isaret
-    /// bunu durdurur; gercekten geri istenirse "zorla" secenegi hala var.
-    ///
-    /// Iki taraf da yoksa isaretlemenin anlami yok, uretilecek kaynak da yok:
-    /// o satir dogrudan dusuyor.
+    /// Marks files deleted outside the dashboard as removed to prevent automatic restoration. A forced transfer
+    /// can restore them. Drop a pair entirely when neither file remains.
     /// </summary>
     public ReconcileResult Reconcile()
     {
@@ -792,16 +752,8 @@ public sealed class SyncService(
     }
 
     /// <summary>
-    /// Iki tarafi da diskten silinmis eslesmeleri tablodan dusurur; dusen satir
-    /// sayisini doner.
-    ///
-    /// Kayit birakmak zararsiz gorunuyor ama birikiyor: hicbir sey olu satiri
-    /// toplamiyordu (Pairs.Remove yalnizca cakisma "ayir" kararinda cagriliyor)
-    /// ve tablo her cift silmede kalici bir satir daha kazaniyordu. Yazma diger
-    /// eslesme islemleriyle ayni kilit altinda.
-    ///
-    /// Toplu calisir: tek tek sorulunca 79 oturumluk bir proje silmesi ayni
-    /// 200 KB'lik dosyayi 79 kez okuyup 79 kez yeniden yaziyordu.
+    /// Removes pairs whose files are both missing and returns the number removed. Process the batch under the
+    /// shared lock to read and write the state file only once.
     /// </summary>
     public int ForgetPairs(AgentKind side, IReadOnlyCollection<string> nativeIds)
     {
@@ -827,14 +779,10 @@ public sealed class SyncService(
         }
     }
 
-    /// <summary>Dosyasi hala duran bir taraf mi.</summary>
+    /// <summary>Checks whether this side still has a file on disk.</summary>
     private static bool Lives(string? path) => path is { Length: > 0 } && File.Exists(path);
 
-    /// <summary>
-    /// Ciftin verilen taraftaki kimligi ve KARSI taraftaki esi. Taraf secimi
-    /// tek yerde: dort ayri ucluyu yan yana okumak taraflarin capraz gitmedigini
-    /// her seferinde tek tek dogrulamayi gerektiriyordu.
-    /// </summary>
+    /// <summary>Returns the local ID for the requested side and its partner on the opposite side.</summary>
     private static (string Key, SyncCounterpart Mate)? Peer(SyncPair pair, AgentKind side)
     {
         var codexSide = side == AgentKind.Codex;
@@ -849,7 +797,7 @@ public sealed class SyncService(
             codexSide ? AgentKind.Claude : AgentKind.Codex, peerId, peerPath));
     }
 
-    // ---------------------------------------------------------------- durum IO
+    // Reading and writing sync state
 
     internal SyncState LoadState()
     {
@@ -860,9 +808,8 @@ public sealed class SyncService(
 
         try
         {
-            // "Once deserialize et, sonra Version'a bak" kestirmesi guvenli
-            // degil: SyncState.Version varsayilani 2, yani surumsuz bir v1
-            // dosyasi v2 sanilip goc atlanirdi.
+            // Inspect the raw version before deserialization. SyncState defaults to version 2, which would skip
+            // migration for unversioned v1 files.
             var node = JsonNode.Parse(text);
             var version = node?["version"]?.GetValue<int>() ?? 1;
             if (version >= 2)
@@ -876,9 +823,8 @@ public sealed class SyncService(
     }
 
     /// <summary>
-    /// Eski "kaynak + ayna" modelinden goc. Kimlik uretilir, su isareti
-    /// bilinmedigi icin 0 birakilir: ilk kosuda ortak onek zaten hesaplanir ve
-    /// dogru degere oturur, hicbir sey yeniden tasinmaz.
+    /// Migrates legacy source and mirror pairs. Start SyncedTurns at zero and let the first run compute the
+    /// common prefix without repeating transfers.
     /// </summary>
     private static SyncState MigrateV1(JsonNode? node)
     {
@@ -905,8 +851,7 @@ public sealed class SyncService(
                 SyncedTurns = 0,
                 Width = TransferWidth.Short,
                 SyncedAt = old["syncedAt"]?.GetValue<long>() ?? 0,
-                // Eski removedAt yalnizca codex kaynakli ciftlerde okunuyordu ve
-                // "Claude tarafindaki ayna kaldirildi" anlamina geliyordu.
+                // Legacy removedAt applied only to Codex sources and indicated removal of the Claude copy.
                 ClaudeRemovedAt = origin == "codex" ? removedAt : 0,
                 LegacyOrigin = origin,
             });
@@ -915,8 +860,7 @@ public sealed class SyncService(
     }
 
     /// <summary>
-    /// Atomik yazma sart: yarim yazilmis bir durum dosyasi tum eslesmeleri
-    /// kaybettirir ve her sey yeniden aktarilir.
+    /// Replace state atomically. A partial write could lose every pair and trigger duplicate transfers.
     /// </summary>
     private void SaveState(SyncState state)
         => FileUtil.WriteAtomic(config.SyncStatePath, JsonSerializer.Serialize(state, StateOptions));

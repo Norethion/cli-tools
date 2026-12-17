@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Test ve kurulum paketi
+    name: Test and package for Windows
     if: github.event.deleted != true
     runs-on: windows-2025
     steps:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
-      - name: Testleri çalıştır ve Windows x64 kurulumunu oluştur
+      - name: Run tests and build the Windows x64 installer
         run: |
           $version = if ($env:GITHUB_REF_TYPE -eq 'tag') {
               $env:GITHUB_REF_NAME.Substring(1)
@@ -30,11 +30,11 @@ jobs:
               "0.0.$env:GITHUB_RUN_NUMBER"
           }
           .\build-setup.ps1 -Version $version
-      - name: Kurulum dosyasının SHA-256 özetini doğrula
+      - name: Verify the installer SHA-256 checksum
         shell: bash
         working-directory: artifacts
         run: sha256sum --check CliTools-*-win-x64-Setup.exe.sha256
-      - name: Kurulumu, tepside başlatmayı ve yükseltmeyi dene
+      - name: Test installation, tray startup and upgrade
         run: .\installer\Test-Setup.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -44,7 +44,7 @@ jobs:
           retention-days: 7
 
   release:
-    name: Sürümü yayımla
+    name: Publish release
     needs: build
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -54,7 +54,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: CliTools-win-x64
-      - name: SHA-256 özetini doğrula ve GitHub sürümünü oluştur
+      - name: Verify the checksum and publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

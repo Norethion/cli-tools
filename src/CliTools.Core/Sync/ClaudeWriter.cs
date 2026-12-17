@@ -10,13 +10,9 @@ namespace CliTools.Core.Sync;
 public sealed record ClaudeWriteResult(string SessionId, string Path);
 
 /// <summary>
-/// Sohbet turlarini Claude Code transkript formatinda yazar.
-///
-/// Tool cagrisi ve sonucu GERCEK tool_use/tool_result ciftleri olarak yazilir.
-/// Canli deneyde dogrulandi: Claude, guncel arac listesinde bulunmayan bir ada
-/// sahip gecmis tool_use'u kabul ediyor ve eslesen sonucun icerigi modele
-/// ulasiyor. Eslesmeyen tek basina bir cagri ise sessizce dusuruluyor, bu
-/// yuzden cagri ve sonuc daima birlikte yazilir.
+/// Writes Claude Code transcripts. Claude accepts historical tool names even when the tool is no longer
+/// available, but drops unmatched calls. Always emit tool_use and tool_result together so the model receives the
+/// result.
 /// </summary>
 public sealed class ClaudeWriter(AppConfig config)
 {
@@ -51,7 +47,7 @@ public sealed class ClaudeWriter(AppConfig config)
 
     internal static bool RestoreName(string path, string sessionId, string fallback)
     {
-        // Claude yazıyorsa sonraki eşitlemeyi bekleriz, böylece yeni bir adın üstüne yazmayız.
+        // If Claude is writing, defer until the next sync to avoid overwriting a new title.
         using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
         if (stream.Length == 0) return false;
         using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
@@ -74,7 +70,7 @@ public sealed class ClaudeWriter(AppConfig config)
         if (newTurns.Count == 0) return new ClaudeWriteResult(sessionId, path);
 
         var cwd = source.Cwd ?? config.UserProfile;
-        // parentUuid zinciri kopmamali: dosyadaki son mesajin uuid'sinden devam.
+        // Continue the parentUuid chain from the last message in the file.
         var parent = LastMessageUuid(path);
         var lines = TurnLines(newTurns, fromTurnIndex, sessionId, cwd, source, version, width, parent);
 
@@ -139,8 +135,7 @@ public sealed class ClaudeWriter(AppConfig config)
             Emit("user", new JsonObject { ["role"] = "user", ["content"] = turn.UserText },
                 Next(turn.UserTs));
 
-            // Ardisik metinleri tek balonda toplamak yerine yapiyi koruyoruz;
-            // tool cagrisi ve sonucu ARDISIK iki kayit olmak zorunda.
+            // Preserve block boundaries because a tool call and its result must occupy consecutive records.
             var pendingText = new List<string>();
 
             void FlushText()
@@ -164,11 +159,8 @@ public sealed class ClaudeWriter(AppConfig config)
                         pendingText.Add(block.Text);
                         break;
 
-                    // Kimlik sarti: cagri ile sonuc SADECE CallId uzerinden
-                    // eslesiyor. Kimliksiz bloklari yapisal yazarsak ya hepsi
-                    // ayni id'ye cakisir ya da esi bulunamayan oksuz bir cagri
-                    // olusur ve hedef taraf onu sessizce duser. O yuzden
-                    // kimliksiz blok kisa moddaki gibi ozete indirilir.
+                    // Pair calls and results by CallId only. Summarize blocks with missing IDs to avoid
+                    // collisions and orphaned calls.
                     case TurnBlockKind.ToolCall when width == TransferWidth.Full
                                                      && block.CallId is { Length: > 0 } callId:
                         FlushText();
@@ -214,7 +206,7 @@ public sealed class ClaudeWriter(AppConfig config)
                         pendingText.Add(ToolText.Summarize(block.ToolName ?? "tool", block.Text));
                         break;
 
-                    // Kisa modda sonuc tasinmiyor.
+                    // Compact mode omits tool results.
                 }
             }
             FlushText();
@@ -224,8 +216,8 @@ public sealed class ClaudeWriter(AppConfig config)
     }
 
     /// <summary>
-    /// Claude tool id'leri "toolu_" + 24 alfanumerik. Cagri ve sonucun ayni
-    /// degeri uretmesi sart, yoksa eslesme kopar ve blok dusurulur.
+    /// Claude expects toolu_ followed by 24 alphanumeric characters. Derive the same ID for the call and its
+    /// result.
     /// </summary>
     private static string ToolId(string sourceId)
         => "toolu_" + DeterministicUuid.V4("toolid:" + sourceId).Replace("-", "")[..24];
@@ -238,15 +230,14 @@ public sealed class ClaudeWriter(AppConfig config)
             if (JsonNode.Parse(raw) is JsonObject obj) return obj;
         }
         catch (JsonException) { }
-        // Codex bazen arguman olarak duz metin tasiyor (custom_tool_call).
+        // Codex custom_tool_call arguments may be plain text.
         wrapped = true;
         return new JsonObject { ["input"] = raw };
     }
 
     /// <summary>
-    /// Dosyadaki son mesajin uuid'si; eklenen turlarin parentUuid zinciri
-    /// buradan devam ediyor. Once sondaki pencere taranir, bir oturum 20 MB'a
-    /// cikabiliyor ve tek bir deger icin tamamini okumaya gerek yok.
+    /// Reads the last message UUID to continue the parentUuid chain. Check the tail first to avoid scanning a
+    /// large transcript.
     /// </summary>
     private static string? LastMessageUuid(string path)
         => LastUuid(FileUtil.TailLines(path, TailProbeBytes))
@@ -258,9 +249,8 @@ public sealed class ClaudeWriter(AppConfig config)
         foreach (var line in lines)
         {
             if (!line.Contains("\"uuid\":\"", StringComparison.Ordinal)) continue;
-            // Ust seviye type; message icindeki "type":"message" ile karismasin
-            // diye satirdaki ILK eslesme aliniyor, iki CLI de type'i message'tan
-            // once yaziyor.
+            // Both clients write the top-level type before message. Take the first match to avoid reading a
+            // nested type.
             if (Jsonl.RawField(line, "\"type\":\"") is not ("user" or "assistant")) continue;
             last = Jsonl.RawField(line, "\"uuid\":\"") ?? last;
         }
@@ -268,9 +258,8 @@ public sealed class ClaudeWriter(AppConfig config)
     }
 
     /// <summary>
-    /// Yazdigimiz satirlarin "version" alani. Dosyanin bas taraflarindaki
-    /// version oturumun BASLADIGI andaki surum oldugu icin tek dosyaya bakmak
-    /// yaniltici; son yazilan birkac oturumun en yuksegini aliyoruz.
+    /// Chooses the highest version among recently written sessions because early records can reflect an older
+    /// client.
     /// </summary>
     public static string DetectVersion(IEnumerable<string> sessionFiles)
     {

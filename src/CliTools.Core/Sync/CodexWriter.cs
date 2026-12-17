@@ -7,12 +7,8 @@ namespace CliTools.Core.Sync;
 public sealed record CodexWriteResult(string ThreadId, string Path);
 
 /// <summary>
-/// Sohbet turlarini Codex rollout formatinda yazar.
-///
-/// Iki mod var: yeni dosya olusturma ve MEVCUT dosyaya ekleme. Ekleme sart:
-/// Codex devam ettikce ayni rollout dosyasina ekliyor (gercek veride tek
-/// dosyada 21 session_meta gorulmus), dolayisiyla baştan yazmak kullanicinin
-/// o dosyada yaptigi isi silerdi.
+/// Writes new Codex rollouts or appends turns to existing files. Codex appends session_meta on resume, so
+/// rewriting the rollout would discard subsequent work.
 /// </summary>
 public sealed class CodexWriter(AppConfig config)
 {
@@ -27,11 +23,8 @@ public sealed class CodexWriter(AppConfig config)
     ];
 
     /// <summary>
-    /// Codex'in kendi urettigi bir dosyadan session_meta sablonu alir.
-    /// base_instructions uzun ve surume bagli; uydurmak yerine kopyalamak
-    /// dosyanin Codex tarafindan yerli gorunmesini sagliyor.
-    /// En yeni cli_version'a sahip dosyayi seciyoruz: eski surumun
-    /// talimatlarini yeni Codex'e tasimak istemiyoruz.
+    /// Takes session_meta from a native Codex rollout with the newest cli_version to preserve version-specific
+    /// base_instructions.
     /// </summary>
     public JsonObject? FindMetaTemplate()
     {
@@ -52,7 +45,7 @@ public sealed class CodexWriter(AppConfig config)
                 if (JsonNode.Parse(first) is not JsonObject root) continue;
                 if (root["type"]?.GetValue<string>() != "session_meta") continue;
                 if (root["payload"] is not JsonObject payload) continue;
-                // Alt ajan kaynagini kopyalamak aktarilan sohbeti Codex listesinden gizler.
+                // Copying a subagent source would hide the imported chat from the Codex session list.
                 if (payload["source"] is JsonObject) continue;
                 if (payload["base_instructions"] is null) continue;
 
@@ -80,15 +73,15 @@ public sealed class CodexWriter(AppConfig config)
         catch (IOException) { return null; }
     }
 
-    /// <summary>Yeni bir rollout dosyasi olusturur.</summary>
+    /// <summary>Creates a rollout file.</summary>
     public CodexWriteResult Create(Conversation source, string conversationId, string peerId,
         JsonObject template, TransferWidth width, string threadId)
     {
         var startMs = source.FirstTs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var meta = template.DeepClone()!.AsObject();
-        // Bu yazici ordinal uretmez; sablonun paginated modu devralinamaz.
+        // This writer emits no ordinals, so it cannot inherit paginated mode from the template.
         meta["history_mode"] = "legacy";
-        // Varsay?lan resume listesi etkile?imli kaynaklar? g?sterir.
+        // The default resume list shows interactive sources.
         meta["source"] = InteractiveSource;
         meta["session_id"] = threadId;
         meta["id"] = threadId;
@@ -123,14 +116,14 @@ public sealed class CodexWriter(AppConfig config)
         return new CodexWriteResult(threadId, path);
     }
 
-    /// <summary>Mevcut dosyaya yalnizca yeni turlari ekler.</summary>
+    /// <summary>Appends only new turns to the existing file.</summary>
     public CodexWriteResult Append(string path, string threadId, IReadOnlyList<ConversationTurn> turns,
         int fromTurnIndex, TransferWidth width, int? compactionTurnIndex = null)
     {
         var newTurns = turns.Skip(fromTurnIndex).ToList();
         if (newTurns.Count == 0) return new CodexWriteResult(threadId, path);
 
-        // Damgalar geriye gitmemeli: dosyadaki son damgadan devam et.
+        // Continue from the last timestamp to keep records in order.
         var lastMs = LastTimestamp(path) ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var lines = TurnLines(newTurns, fromTurnIndex, width, lastMs + 1000, compactionTurnIndex);
 
@@ -146,8 +139,7 @@ public sealed class CodexWriter(AppConfig config)
 
         long Next(long candidate)
         {
-            // Devam ettirilmis oturumlarda kaynak damgalari geri sarabiliyor;
-            // Codex artan sira bekliyor.
+            // Resumed sessions can move back in time, but Codex expects increasing timestamps.
             clock = candidate > clock ? candidate : clock + 1;
             return clock;
         }
@@ -158,7 +150,7 @@ public sealed class CodexWriter(AppConfig config)
             var turnId = $"{TurnPrefix}{indexOffset + i + 1}";
             var userMs = Next(turn.UserTs);
 
-            // Tam gecmis dosyada kalir; model baglami son ozetle yeniden baslar.
+            // Keep the full history on disk and restart model context from the latest summary.
             if (indexOffset + i == compactionTurnIndex)
                 lines.Add(new JsonObject
                 {
@@ -221,10 +213,8 @@ public sealed class CodexWriter(AppConfig config)
                         }));
                         break;
 
-                    // Kimlik sarti: cagri ile sonuc SADECE call_id uzerinden
-                    // eslesiyor. Kimliksiz bloklar ya ayni id'ye cakisir ya da
-                    // oksuz kalir; ikisi de bozuk. Kimliksizi kisa moddaki gibi
-                    // ozete indiriyoruz.
+                    // Pair tool calls and results by call_id. Summarize blocks without IDs to avoid collisions
+                    // or orphaned calls.
                     case TurnBlockKind.ToolCall when width == TransferWidth.Full
                                                      && block.CallId is { Length: > 0 } callId:
                         lines.Add(Item(ms, new JsonObject
@@ -247,7 +237,7 @@ public sealed class CodexWriter(AppConfig config)
                         break;
 
                     case TurnBlockKind.ToolCall:
-                        // Kisa mod: cagriyi metin olarak birak, sonucu atla.
+                        // Compact mode keeps the call as text and skips the result.
                         var summary = ToolText.Summarize(block.ToolName ?? "tool", block.Text);
                         lines.Add(Event(ms, new JsonObject
                         {
@@ -282,8 +272,7 @@ public sealed class CodexWriter(AppConfig config)
     }
 
     /// <summary>
-    /// Kaynak tarafin tool id'sinden Codex call id'si. Cagri ve sonuc ayni
-    /// degeri uretmeli, yoksa eslesme kopar ve blok ise yaramaz.
+    /// Derives a Codex call ID from the source tool ID. A call and its result must map to the same value.
     /// </summary>
     private static string CallId(string sourceId)
         => "call_" + DeterministicUuid.V4("callid:" + sourceId).Replace("-", "")[..24];
@@ -303,9 +292,8 @@ public sealed class CodexWriter(AppConfig config)
     }.ToJsonString(Jsonl.Compact);
 
     /// <summary>
-    /// Dosyadaki son zaman damgasi. Once sondaki pencereye bakilir; rollout
-    /// dosyalari 400 MB'a cikabildigi icin tek bir deger ugruna tamamini
-    /// okumak istemiyoruz. Pencerede damga yoksa tam taramaya donuluyor.
+    /// Reads the last timestamp from the tail of a potentially large rollout, falling back to a full scan if
+    /// needed.
     /// </summary>
     private static long? LastTimestamp(string path)
         => LastStamp(FileUtil.TailLines(path, TailProbeBytes))

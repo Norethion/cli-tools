@@ -6,9 +6,8 @@ using Microsoft.Data.Sqlite;
 namespace CliTools.Core.Codex;
 
 /// <summary>
-/// Codex thread listesini state veritabanindan okur. Codex backfill tamamlandiktan
-/// sonra sessions/ agacini bir daha taramiyor, yani otorite bu tablo; rollout
-/// dosyasi tek basina yetmez.
+/// Reads threads from the Codex state database. After backfill Codex stops scanning sessions/, so a rollout file
+/// alone does not register a thread.
 /// </summary>
 public sealed partial class CodexStateDb(AppConfig config)
 {
@@ -21,7 +20,7 @@ public sealed partial class CodexStateDb(AppConfig config)
         "id, rollout_path, cwd, title, name, preview, first_user_message, " +
         "created_at_ms, updated_at_ms, recency_at_ms, tokens_used, archived, git_branch, model, source, history_mode";
 
-    /// <summary>Surum numarasi Codex surumleriyle artiyor, en yukseği gecerli olan.</summary>
+    /// <summary>Use the database with the highest schema version.</summary>
     public string? FindStateDbPath()
     {
         if (!Directory.Exists(config.CodexHome)) return null;
@@ -36,10 +35,8 @@ public sealed partial class CodexStateDb(AppConfig config)
     public bool IsAvailable => FindStateDbPath() is not null;
 
     /// <summary>
-    /// Kaydin isaret ettigi rollout gercekten sessions/ altinda ve mevcut mu.
-    /// Hem panel hem esitleme motoru ayni cevabi vermek zorunda; ustelik
-    /// IsUnder bir path-traversal korumasi, iki kopyadan biri sertlestirilip
-    /// digeri unutulabilirdi.
+    /// Ensures the rollout exists under sessions/. The dashboard and sync engine share this check to enforce the
+    /// same path traversal protection.
     /// </summary>
     public string? ResolveRollout(CodexThread thread)
     {
@@ -52,7 +49,7 @@ public sealed partial class CodexStateDb(AppConfig config)
         => FindStateDbPath()
            ?? throw new FileNotFoundException($"Codex durum veritabani yok: {config.CodexHome}\\state_*.sqlite");
 
-    /// <summary>WAL sayesinde Codex acikken de okunabilir.</summary>
+    /// <summary>WAL allows reads while Codex is running.</summary>
     public SqliteConnection OpenRead() => Open(SqliteOpenMode.ReadOnly);
 
     public SqliteConnection OpenWrite() => Open(SqliteOpenMode.ReadWrite);
@@ -76,11 +73,7 @@ public sealed partial class CodexStateDb(AppConfig config)
         return ReadThreads(command, ReadIndexNames(SessionIndexPath));
     }
 
-    /// <summary>
-    /// Tek thread. Cagiran tabloyu komple okuyup elde suzuyordu: 14 sutunun
-    /// hepsi (preview ve first_user_message dahil) her istekte materyalize
-    /// oluyordu.
-    /// </summary>
+    /// <summary>Fetches one thread without loading every thread's preview and first user message.</summary>
     public CodexThread? FindThread(string id)
     {
         using var connection = OpenRead();
@@ -138,18 +131,13 @@ public sealed partial class CodexStateDb(AppConfig config)
     }
 
 
-    /// <summary>Yedekler arasindaki en kisa sure.</summary>
+    /// <summary>Minimum interval between backups.</summary>
     public static readonly TimeSpan BackupInterval = TimeSpan.FromDays(30);
 
     /// <summary>
-    /// WAL nedeniyle duz dosya kopyasi tutarli olmaz; VACUUM INTO tutarli bir
-    /// anlik goruntu verir. Ayri bir baglanti acmak yerine acik olani kullanir:
-    /// ayni surecte ikinci bir yazma baglantisi kilit catismasina yol acabiliyor.
-    ///
-    /// Yazan her kosuda degil, ayda bir aliniyor ve null donuyor. Her kosuda
-    /// almak 7 kopya ve 46 MB birakmisti; veritabani zaten butun olarak
-    /// kopyalaniyor, gunluk granulite kimseye lazim degil. Eski kopyalar
-    /// bilerek durur: temizlemek kullanicinin karari.
+    /// Uses VACUUM INTO for a consistent snapshot including WAL changes. Reuse the existing connection to avoid
+    /// lock contention. Return null if a monthly backup already exists and leave older copies for the user to
+    /// manage.
     /// </summary>
     public string? BackupTo(SqliteConnection connection, string suffix)
     {
@@ -164,7 +152,7 @@ public sealed partial class CodexStateDb(AppConfig config)
         return target;
     }
 
-    /// <summary>En yeni yedegin yasi; hic yedek yoksa null.</summary>
+    /// <summary>Returns the age of the newest backup, or null if none exists.</summary>
     private TimeSpan? LatestBackupAge()
     {
         var db = RequireDbPath();

@@ -5,8 +5,8 @@ using CliTools.Core.Util;
 namespace CliTools.Core.Codex;
 
 /// <summary>
-/// Eski event_msg ve yeni response_item.message kayitlarini okur.
-/// Iki bicimde tekrarlanan ayni mesaj yalnizca bir kez alinir.
+/// Reads legacy event_msg and current response_item.message records, counting messages present in both formats
+/// only once.
 /// </summary>
 public static class CodexRollout
 {
@@ -16,13 +16,8 @@ public static class CodexRollout
         ["command", "file_path", "path", "pattern", "query", "url", "description", "prompt"];
 
     /// <summary>
-    /// Panel goruntusu: rollout satirlarini ortak mesaj sekline cevirir.
-    ///
-    /// <paramref name="take"/> ile sayfalanir. Buradaki en buyuk rollout 39 MB
-    /// ve 7222 mesaj; hepsini kurup bes tanesini almak sayfa basina 242 MB
-    /// ayiriyordu. Blok da ancak pencereye giren mesaj icin uretiliyor: tool
-    /// ciktisini kirpmak dosyanin asil pahali kismi. Toplam yine sonuna kadar
-    /// sayilir, "5 / 7222" yazisi ona bagli.
+    /// Converts rollout records to dashboard messages. Build blocks and truncate tool output only for the page
+    /// requested by <paramref name="take"/>, but count all messages for the page indicator.
     /// </summary>
     public static (IReadOnlyList<ChatMessage> Messages, int Total) ToMessages(
         string path, int skip = 0, int take = int.MaxValue)
@@ -33,7 +28,7 @@ public static class CodexRollout
         DateTimeOffset? runTs = null;
         ChatMessage? current = null;
 
-        // Yeni mesaj acar; pencerenin disindaysa yalnizca sayar.
+        // Count messages outside the requested page without building them.
         void Open(string role, DateTimeOffset? ts, Func<ContentBlock> block)
         {
             var index = total++;
@@ -46,7 +41,7 @@ public static class CodexRollout
 
         void Push(string role, DateTimeOffset? ts, Func<ContentBlock> block)
         {
-            // Ayni anda ayni rolden gelen parcalari tek balonda topla.
+            // Group fragments from the same role and timestamp into one bubble.
             if (runRole == role && runTs == ts)
             {
                 if (current is not null) ((List<ContentBlock>)current.Content).Add(block());
@@ -100,7 +95,7 @@ public static class CodexRollout
                                 Claude.ClaudeTranscript.Clip(ReadOutput(payload))));
                             break;
                         case "reasoning":
-                            // encrypted_content sifreli, ise yaramaz; sadece summary okunur.
+                            // Only the summary is readable. The encrypted_content field is opaque.
                             var summary = ReadReasoningSummary(payload);
                             if (summary.Length > 0)
                                 Push("assistant", ts, () => new ContentBlock(BlockKind.Thinking, summary));
@@ -108,8 +103,7 @@ public static class CodexRollout
                     }
                     break;
 
-                // Oturum basligi hep kendi balonunda: Push'un birlestirmesine
-                // girmesin diye dogrudan aciliyor.
+                // Give the session header its own bubble so Push cannot merge it with the next message.
                 case "session_meta":
                     Open("system", ts, () => new ContentBlock(BlockKind.Text,
                         $"[codex {payload.GetString("cli_version")} · {payload.GetString("originator")} · " +
@@ -121,7 +115,7 @@ public static class CodexRollout
         return (kept, total);
     }
 
-    /// <summary>Yeni mesaj bicimini eski olay bicimine cevirir; aynalari ve enjekte edilen baglami atlar.</summary>
+    /// <summary>Converts current messages to legacy events, skipping duplicates and injected context.</summary>
     internal static IEnumerable<JsonElement> ReadEntries(string path)
     {
         (string? Role, string? Text, string? Kind) last = default;
@@ -178,7 +172,7 @@ public static class CodexRollout
         }
     }
 
-    /// <summary>Son tur baslamis ama henuz tamamlanmamis veya kesilmemis mi.</summary>
+    /// <summary>Checks whether the last turn started without completing or being interrupted.</summary>
     public static bool IsTurnActive(string path)
     {
         static bool? State(string line)
@@ -211,9 +205,8 @@ public static class CodexRollout
     }
 
     /// <summary>
-    /// Tool cagrisini tek satira indirger. Gercek tool blogu uretilmiyor: eslesen
-    /// sonuc blogu olmadan API o mesaj dizisini reddeder, yani aktarilan oturum
-    /// listede gorunur ama devam ettirilemezdi.
+    /// Summarizes a tool call in one line. A native tool call without a matching result would prevent the target
+    /// client from resuming the session.
     /// </summary>
     public static string ToolLine(string name, string? rawArgs)
     {

@@ -45,7 +45,7 @@ public class CodexMessageFormatTests
         Assert.Equal(6, total);
         Assert.DoesNotContain(messages.SelectMany(m => m.Content), c => c.Text.Contains("AGENTS"));
 
-        // Eski okuyucunun "sohbet degil" sonucunu cache'lemesi yeni bicimi gizlememeli.
+        // A cached result from the old reader must not hide conversations in the new format.
         var file = new FileInfo(path);
         File.WriteAllText(env.Config.SyncStatePath + ".cache", JsonSerializer.Serialize(
             new Dictionary<string, CachedFile> { [path] = new()

@@ -6,18 +6,16 @@ using CliTools.Core.Util;
 namespace CliTools.Core.Codex;
 
 /// <summary>
-/// Codex sohbetleri. Liste state veritabanindan, transkript rollout dosyasindan.
-/// Proje = calisma dizini; Claude sekmesiyle ayni gruplama semasi kullanilir.
+/// Reads the session list from the Codex state database and transcripts from rollout files. Both tabs group
+/// sessions by working directory.
 /// </summary>
 public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
 {
     public bool IsAvailable => stateDb.IsAvailable;
 
     /// <summary>
-    /// Thread'in ait oldugu proje. Ucu de ayni cevabi vermek zorunda: bu
-    /// turetme uc yerde elle yazilmisti ve oturum listesindeki kopyada
-    /// "unknown" yedegi yoktu, yani cwd'si bos bir thread proje listesinde
-    /// gorunup tiklaninca bos oturum listesi veriyordu.
+    /// Uses a consistent project key for all lookups. A missing cwd must resolve to the same fallback in the
+    /// project and session lists.
     /// </summary>
     private static string ProjectKey(CodexThread thread)
     {
@@ -27,9 +25,7 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
 
     public IReadOnlyList<ProjectInfo> ListProjects()
     {
-        // Ayni dizin bazen "D:\..." bazen "d:\..." olarak kaydediliyor. Windows
-        // dosya sistemi ikisini ayni klasore cozdugu icin diskte tek proje var;
-        // harf buyuklugune duyarli gruplasak panelde iki kez gorunurdu.
+        // Group paths case-insensitively so Windows drive letter casing cannot split a project.
         var groups = new Dictionary<string, (string Path, int Count, long Bytes, long LatestMs)>(
             StringComparer.OrdinalIgnoreCase);
 
@@ -57,10 +53,7 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
             .OrderByDescending(p => p.Latest ?? DateTimeOffset.MinValue)];
     }
 
-    /// <summary>
-    /// Siralama icin ad ve son kullanim. Rollout dosyalarina hic dokunmaz,
-    /// yalnizca veritabanini okur.
-    /// </summary>
+    /// <summary>Reads project names and last activity from the database without opening rollout files.</summary>
     public IReadOnlyList<ProjectStamp> ListProjectStamps()
     {
         var latest = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
@@ -84,8 +77,7 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
         foreach (var thread in stateDb.ListThreads())
         {
             if (!thread.IsVisible) continue;
-            // Gruplama gibi burasi da harf buyuklugune duyarsiz olmali, yoksa
-            // "d:\..." ile kaydedilmis oturumlar projesinden dusuyor.
+            // Match the case-insensitive grouping so sessions stay visible when drive letters differ in case.
             if (!string.Equals(ProjectKey(thread), project, StringComparison.OrdinalIgnoreCase))
                 continue;
             var file = stateDb.ResolveRollout(thread);
@@ -97,8 +89,8 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
                 Uuid = thread.Id,
                 SizeKb = file is null ? 0 : new FileInfo(file).Length / 1024,
                 Modified = ms == 0 ? null : DateTimeOffset.FromUnixTimeMilliseconds(ms),
-                // Satir sayisi yok: projedeki her rollout'u acmak gerekirdi ve en
-                // buyugu 440 MB. Veritabani zaten token sayaci tutuyor.
+                // Use the stored token count. Counting lines would open every rollout, some hundreds of
+                // megabytes long.
                 LineCount = null,
                 Tokens = thread.TokensUsed,
                 Preview = preview.Length > 240 ? preview[..240] : preview,
@@ -114,7 +106,7 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
         return [.. result.OrderByDescending(s => s.Modified ?? DateTimeOffset.MinValue)];
     }
 
-    /// <summary>Oturumun mesajlari; bkz. ClaudeStore.ReadSession, ayni sayfalama.</summary>
+    /// <summary>Pages session messages using the same rules as ClaudeStore.ReadSession.</summary>
     public SessionTranscript ReadSession(string uuid, int skip = 0, int take = int.MaxValue)
     {
         var thread = RequireThread(uuid);
@@ -126,9 +118,7 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
     }
 
     /// <summary>
-    /// Silmeyi resmi `codex delete` komutuna devreder; thread'i state
-    /// veritabanindan dusurmeyi o biliyor. Rollout dosyasini geride birakabildigi
-    /// icin diski asil dolduran o dosyayi ayrica temizliyoruz.
+    /// Delegates thread removal to `codex delete`, then removes any rollout file the command left behind.
     /// </summary>
     public DeleteResult DeleteSession(string uuid)
     {
@@ -194,10 +184,8 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
     }
 
     /// <summary>
-    /// `codex delete` cagrisi. --force sart: komut aksi halde onay icin
-    /// etkilesimli bir terminal ariyor ve panelde oyle bir sey yok
-    /// ("cannot confirm session deletion without an interactive terminal").
-    /// Onayi zaten panelde kullanicidan aliyoruz.
+    /// Passes --force because the dashboard has already confirmed deletion and the CLI has no interactive
+    /// terminal.
     /// </summary>
     internal ProcessStartInfo BuildDeleteCommand(string uuid)
     {
@@ -218,7 +206,7 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
         return start;
     }
 
-    /// <summary>Codex için önce kullanıcı profilindeki npm klasörüne, sonra PATH'e bakar.</summary>
+    /// <summary>Looks for Codex in the user's npm directory before searching PATH.</summary>
     internal string ResolveCli()
     {
         var configured = config.CodexCliPath;
@@ -228,8 +216,7 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
         foreach (var candidate in CandidatePaths(configured))
             if (File.Exists(candidate)) return candidate;
 
-        // Bulunamadiysa duz adi birak: makine PATH'inde olabilir, degilse
-        // Process.Start anlasilir bir hata firlatiyor.
+        // Leave the bare name for system PATH resolution and let Process.Start report a missing executable.
         return configured;
     }
 

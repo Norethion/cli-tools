@@ -89,14 +89,14 @@ internal static class Program
                 pending = await WindowsUpdate.DownloadAsync(client, version, updates, timeout.Token);
                 if (pending is null) return;
                 timer.Stop();
-                // Kullanıcı paneli açtıysa işlemlerini yarıda kesmeden çıkışı bekle.
+                // Wait for exit if the user opened the dashboard to avoid interrupting their work.
                 if (startup) Application.ExitThread();
                 else tray.ShowBalloonTip(8000, "CliTools", $"{pending.Version} sürümü çıkışta kurulacak.", ToolTipIcon.Info);
             }
             catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException
                                           or OperationCanceledException or JsonException)
             {
-                // Çevrimdışıyken panel çalışır, ertesi gün yeniden denenir.
+                // Keep the dashboard running offline and retry the next day.
             }
         };
 #if OFFICIAL_RELEASE
@@ -171,7 +171,7 @@ internal static class Program
             ContentRootPath = AppContext.BaseDirectory,
             EnvironmentName = Environments.Production
         });
-        // Ortamdan gelen ek Kestrel adreslerinin yerel sınırı aşmasını önle.
+        // Prevent additional Kestrel endpoints from bypassing the loopback restriction.
         builder.Configuration.Sources.Clear();
         builder.Configuration.AddInMemoryCollection();
         builder.WebHost.UseUrls(address);

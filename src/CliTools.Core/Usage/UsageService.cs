@@ -59,7 +59,7 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
                 using var response = await client.SendAsync(request, cancellationToken);
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
                 {
-                    // İstemci isteğimiz sırasında oturumu yenilediyse yalnızca yeni anahtarla bir kez dene.
+                    // Retry once only if the client refreshed the token during our request.
                     if (rejected is not null) return login;
                     rejected = token;
                     continue;
@@ -104,8 +104,7 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
     }
 
     /// <summary>
-    /// Cevapta hem duz anahtarlar (five_hour, seven_day...) hem yeni `limits`
-    /// dizisi var. Duz olanlar daha kararli, onlari okuyoruz.
+    /// Prefer the stable top-level fields such as five_hour and seven_day over the newer limits array.
     /// </summary>
     internal static UsageSnapshot ParseClaude(JsonElement root, string? plan)
     {
@@ -152,8 +151,7 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
         var primary = rateLimit?.GetObject("primary_window");
         var secondary = rateLimit?.GetObject("secondary_window");
 
-        // Codex bir ya da iki kayan pencere bildiriyor. Kisa olan Claude'un
-        // "current session" satirina karsilik geliyor, onu yukari aliyoruz.
+        // Show the shorter of the two Codex windows in the same position as the Claude session limit.
         LimitRow? current = null;
         var windows = new List<LimitRow>();
         if (secondary is { } sec)

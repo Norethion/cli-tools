@@ -3,10 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace CliTools.Web.Logging;
 
-/// <summary>
-/// Panelin uyarı ve hatalarını günlük dosyasına yazar.
-/// Gun basina bir dosya, 14 gunden eskiler silinir.
-/// </summary>
+/// <summary>Logs dashboard warnings and errors to daily files and removes files older than 14 days.</summary>
 public sealed class FileLoggerProvider(string directory) : ILoggerProvider
 {
     private const int RetentionDays = 14;

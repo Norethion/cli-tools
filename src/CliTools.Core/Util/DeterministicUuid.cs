@@ -3,13 +3,10 @@ using System.Text;
 
 namespace CliTools.Core.Util;
 
-/// <summary>
-/// Kaynak id'sinden turetilen id'ler. Ayni girdi hep ayni ciktiyi verir, yani
-/// esitleme tekrar calistiginda ayni hedef uretilir ve cift kayit olusmaz.
-/// </summary>
+/// <summary>Derives deterministic IDs from the source ID so repeated sync runs target the same session.</summary>
 public static class DeterministicUuid
 {
-    /// <summary>Codex thread id'leri UUIDv7: ilk 48 bit zaman damgasi.</summary>
+    /// <summary>Codex uses UUIDv7 thread IDs with a timestamp in the first 48 bits.</summary>
     public static string V7(long unixMilliseconds, string seed)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(seed));
@@ -26,7 +23,7 @@ public static class DeterministicUuid
         return Format(bytes);
     }
 
-    /// <summary>Claude Code oturum dosyalari UUIDv4 formatinda.</summary>
+    /// <summary>Claude Code session files use UUIDv4.</summary>
     public static string V4(string seed)
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(seed));

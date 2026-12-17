@@ -86,7 +86,7 @@ internal sealed record WindowsUpdate(Version Version, string Digest, long Size)
     internal void Install(string directory, bool restartInTray)
     {
         var path = Path.Combine(directory, "CliTools-Setup.exe");
-        // Tepside beklerken değişmiş olabilecek dosyayı çalıştırana kadar yazmaya kapat.
+        // Verify again after staging and keep the installer locked against writes through launch.
         using var file = File.OpenRead(path);
         if (!Verified(file)) throw new InvalidDataException();
         var options = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /NORESTARTAPPLICATIONS";

@@ -27,7 +27,8 @@ internal sealed class ClaudeLogin(AppConfig config)
         }
     }
 
-    // Yolu HTTP isteğinden veya PATH'ten alma. Doğrulama ve başlatma arasında dosyayı kilitli tut.
+    // Use a fixed location independent of the HTTP request and PATH. Hold the file open from verification
+    // through launch.
     internal static ProcessStartInfo SignatureCheck(string path)
     {
         var powershell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
@@ -84,7 +85,7 @@ internal sealed class ClaudeLogin(AppConfig config)
     private static async Task<bool> RunAsync(ProcessStartInfo start, CancellationToken token)
     {
         using var process = Process.Start(start)!;
-        // Giriş bağlantıları dahil hiçbir konsol çıktısını panele veya günlüğe taşıma.
+        // Discard console output, including login links, to keep it out of the dashboard and logs.
         var output = process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, token);
         var error = process.StandardError.BaseStream.CopyToAsync(Stream.Null, token);
         try

@@ -5,7 +5,7 @@ namespace CliTools.Core.Util;
 
 public static class Jsonl
 {
-    /// <summary>Compact, bosluksuz JSON. Hem Claude Code hem Codex boyle yaziyor.</summary>
+    /// <summary>Both clients write compact JSON without extra whitespace.</summary>
     public static readonly JsonSerializerOptions Compact = new()
     {
         WriteIndented = false,
@@ -13,14 +13,8 @@ public static class Jsonl
     };
 
     /// <summary>
-    /// Satir satir okur, bozuk satirlari atlar. Rollout dosyalari 40 MB'a kadar
-    /// cikabildigi icin tamami bellege alinmaz.
-    ///
-    /// Dondurulen eleman YALNIZCA cagiranin dongu govdesi boyunca gecerli:
-    /// belge bir sonraki adimda atiliyor. Once Clone ile kopya cikariliyordu
-    /// ve ne asil belge ne kopya Dispose ediliyordu, yani havuzdan kiralanan
-    /// tamponlar geri verilmiyordu; 40 MB bir dosyada olculen fark 316 ms /
-    /// 286 MB ile 162 ms / 130 MB.
+    /// Reads JSONL one line at a time, skipping malformed records. Each element is valid only for the current
+    /// iteration because advancing disposes its document and returns pooled buffers.
     /// </summary>
     public static IEnumerable<JsonElement> Read(string path)
     {
@@ -55,20 +49,12 @@ public static class Jsonl
         File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(false));
     }
 
-    /// <summary>
-    /// JSONL kayitlarinin zaman damgasi bicimi. Iki yazici da ayni bicimi
-    /// uretmek zorunda, yoksa urettikleri dosyalar karsilastirilamaz hale
-    /// gelir; o yuzden tek kopya.
-    /// </summary>
+    /// <summary>Shared timestamp format for comparable JSONL output from both writers.</summary>
     public static string Iso(long unixMs)
         => DateTimeOffset.FromUnixTimeMilliseconds(unixMs).UtcDateTime
             .ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>
-    /// Ham satirdan alan degeri okur (orn. marker = "\"uuid\":\"").
-    /// Buyuk dosyalarda her satiri JSON'a cevirmek pahali oldugu icin
-    /// yazicilar bu ucuz taramayi kullaniyor.
-    /// </summary>
+    /// <summary>Scans a raw line for a field value so writers can skip full JSON parsing on large files.</summary>
     public static string? RawField(string line, string marker)
     {
         var start = line.IndexOf(marker, StringComparison.Ordinal);

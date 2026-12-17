@@ -1,21 +1,21 @@
 $ErrorActionPreference = 'Stop'
-if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Bu test yalnizca gecici GitHub makinesinde calisir.' }
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'This test requires an ephemeral GitHub-hosted runner.' }
 
 $setup = (Get-Item 'artifacts\CliTools-*-win-x64-Setup.exe').FullName
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $settings = 'HKCU:\Software\Norethion\CliTools'
 if ((Test-Path $settings) -or (Get-ItemProperty $run -Name CliTools -ErrorAction SilentlyContinue)) {
-    throw 'Temiz bir kullanici profili gerekli.'
+    throw 'A clean user profile is required.'
 }
 $options = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /NORESTARTAPPLICATIONS'
 $install = Start-Process -FilePath $setup -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
-if ($install.ExitCode) { throw "Kurulum basarisiz ($($install.ExitCode))." }
+if ($install.ExitCode) { throw "Installation failed ($($install.ExitCode))." }
 $exe = Get-ItemPropertyValue $settings -Name Executable
 if ((Get-ItemPropertyValue $run -Name CliTools) -ne ('"' + $exe + '" --startup')) {
-    throw 'Baslangic kaydi bulunamadi.'
+    throw 'The startup entry is missing or incorrect.'
 }
 
-# Tepsiden kapatılan otomatik başlatma, güncellemede yeniden açılmamalı.
+# An upgrade must preserve the choice to disable startup from the tray menu.
 Remove-ItemProperty -LiteralPath $run -Name CliTools
 $env:USER_PROFILE = Join-Path $env:RUNNER_TEMP 'CliToolsTest'
 $env:LISTEN_URL = 'http://localhost:5098'
@@ -25,15 +25,15 @@ try {
     $first.Start()
     $second.Start()
     $upgrade = Start-Process -FilePath $setup -ArgumentList "$options /RESTARTINTRAY=1" -WindowStyle Hidden -PassThru
-    if (!$upgrade.WaitForExit(60000) -or $upgrade.ExitCode) { throw 'Guncelleme basarisiz.' }
-    if (Get-ItemProperty $run -Name CliTools -ErrorAction SilentlyContinue) { throw 'Baslangic tercihi degisti.' }
+    if (!$upgrade.WaitForExit(60000) -or $upgrade.ExitCode) { throw 'The upgrade failed.' }
+    if (Get-ItemProperty $run -Name CliTools -ErrorAction SilentlyContinue) { throw 'The upgrade changed the startup preference.' }
     for ($i = 0; $i -lt 20; $i++) {
         try {
             $health = Invoke-RestMethod -Uri 'http://localhost:5100/api/health' -NoProxy -TimeoutSec 2
             if ($health.ok) { break }
         } catch { Start-Sleep -Milliseconds 500 }
     }
-    if (!$health.ok) { throw 'Panel 5100 portunda baslamadi.' }
+    if (!$health.ok) { throw 'The dashboard did not start on port 5100.' }
 }
 finally {
     $first.Stop()

@@ -15,8 +15,7 @@ public class CodexStoreTests
     [Fact]
     public void ListProjects_MergesCwdsThatDifferOnlyByCase()
     {
-        // Codex ayni dizini bazen "D:\..." bazen "d:\..." olarak kaydediyor.
-        // Windows ikisini ayni klasore cozuyor, panel de tek proje gostermeli.
+        // Windows resolves both drive letter cases to one directory, so display one project.
         using var env = new SyncEnvironment();
         env.WriteRollout(ThreadUpper, @"D:\workspace\demo", "buyuk harf", register: true);
         env.WriteRollout(ThreadLower, @"d:\workspace\demo", "kucuk harf", register: true);
@@ -35,7 +34,7 @@ public class CodexStoreTests
         env.WriteRollout(ThreadLower, @"d:\workspace\demo", "kucuk harf", register: true);
 
         var store = Store(env);
-        // Iki yazimla da sorulsa ayni iki oturum donmeli.
+        // Either spelling should return both sessions.
         Assert.Equal(2, store.ListSessions("D--workspace-demo").Count);
         Assert.Equal(2, store.ListSessions("d--workspace-demo").Count);
     }
@@ -64,8 +63,7 @@ public class CodexStoreTests
     [Fact]
     public void ListSessions_HidesThreadsCodexItselfHides()
     {
-        // Codex kendi listesini "preview <> ''" ile suzuyor; gizledikleri
-        // alt-ajan is transkriptleri. Panelde de gorunmemeliler.
+        // Match the Codex preview filter to exclude hidden subagent work.
         using var env = new SyncEnvironment();
         env.WriteRollout(ThreadUpper, @"D:\workspace\demo", "gercek sohbet", register: true);
         env.WriteRollout(ThreadLower, @"D:\workspace\demo", "", register: true);
@@ -111,8 +109,7 @@ public class CodexStoreTests
     [Fact]
     public void BuildDeleteCommand_PassesForceSoCodexDoesNotAskForATerminal()
     {
-        // --force olmadan komut "cannot confirm session deletion without an
-        // interactive terminal" deyip cikiyor; panelde terminal yok.
+        // The dashboard has no interactive terminal, so deletion requires --force.
         using var env = new SyncEnvironment();
 
         var start = Store(env).BuildDeleteCommand(ThreadUpper);

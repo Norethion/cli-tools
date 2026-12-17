@@ -2,10 +2,7 @@ using System.Text;
 
 namespace CliTools.Web.Endpoints;
 
-/// <summary>
-/// Sunucu tarafinda uretilen panelin ortak iskeleti. Disariya hicbir kaynak
-/// baglamaz: font, script, stil hepsi sayfa icinde.
-/// </summary>
+/// <summary>Shared dashboard shell with inline styles and scripts and no external resources.</summary>
 public static class Html
 {
     public static readonly (string Key, string Number, string Label)[] Tabs =
@@ -48,8 +45,7 @@ public static class Html
         }
         sb.Append("</div></header>");
 
-        // Sohbetler sekmesi yuksekligini kendisi yonetiyor: liste kalan alani
-        // tam doldursun ve YALNIZCA sutunlar kaysin. Digerleri normal akista.
+        // Let only the chat columns scroll while the other tabs use normal document flow.
         var fill = tab == "chats" ? " fill" : "";
         sb.Append($"<main class=\"main{fill}\">").Append(body).Append("</main>");
         sb.Append("<footer class=\"footbar\"><span>~/.claude · ~/.codex</span>");
@@ -60,11 +56,7 @@ public static class Html
         return sb.ToString();
     }
 
-    /// <summary>
-    /// data-confirm tasiyan formlar icin sayfa ici onay penceresi. Tarayicinin
-    /// kendi confirm() kutusu hem sayfanin disinda duruyor hem de metni
-    /// bicimlendirilemiyordu.
-    /// </summary>
+    /// <summary>Use an in-page dialog for forms with data-confirm so confirmation text can be formatted.</summary>
     private const string ConfirmModal = """
         <div class="modal-bg hidden" id="confirmModal">
           <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
@@ -95,9 +87,7 @@ public static class Html
 
           function close() { modal.classList.add("hidden"); pending = null; }
 
-          // Sayfa bastan yuklendiginde kaydirma konumunu geri koy. Silme
-          // POST + redirect ile calistigi icin liste basa donuyordu ve uzun
-          // bir listede sildigin yeri her seferinde yeniden bulmak gerekiyordu.
+          // Restore the list position after the redirect following a deletion.
           window.addEventListener("pageshow", function () {
             var saved;
             try { saved = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || "null"); } catch (e) { saved = null; }
@@ -115,16 +105,13 @@ public static class Html
             pending = form;
             bodyEl.textContent = form.getAttribute("data-confirm");
 
-            // Konumu burada saklıyoruz, ayri bir dinleyicide degil: "hangi form
-            // onay ister" tek bir yerde tanimli kalsin. Arama formunun
-            // data-confirm'i yok, dolayisiyla aramadan sonra eski konuma
-            // donulmuyor; liste degistigi icin dogrusu da bu.
+            // Save positions only for forms requiring confirmation. Searches change the list and should start at
+            // the top.
             var offsets = {};
             keepers().forEach(function (el) { offsets[el.dataset.keepScroll] = el.scrollTop; });
             sessionStorage.setItem(SCROLL_KEY, JSON.stringify(offsets));
 
-            // Istege bagli ek secim: formda data-confirm-option varsa onay
-            // penceresinde bir kutu cikar. Varsayilan daima isaretsiz.
+            // Forms with data-confirm-option get an additional checkbox, initially unchecked.
             var label = form.getAttribute("data-confirm-option");
             optBox.checked = false;
             if (label) { optText.textContent = label; optWrap.classList.remove("hidden"); }
@@ -140,9 +127,7 @@ public static class Html
             pending = null;
             modal.classList.add("hidden");
 
-            // Alani burada uretiyoruz: sunucunun ayrica ayni adla gizli bir
-            // input basmasi gerekseydi, adlardan biri sasinca secim sessizce
-            // gonderilmeden kaybolurdu.
+            // Create the hidden field from the same attribute to keep its name in sync with the option.
             var name = form.getAttribute("data-confirm-option-name");
             if (name && optBox.checked) {
               var field = document.createElement("input");
@@ -152,7 +137,7 @@ public static class Html
               form.appendChild(field);
             }
 
-            // form.submit() submit olayini tetiklemiyor, dongu olusmuyor.
+            // Native form.submit() does not dispatch another submit event.
             form.dataset.confirmed = "1";
             form.submit();
           });
@@ -164,13 +149,8 @@ public static class Html
           });
         })();
 
-        // Satir secimi: hem eşitleme tablosu hem sohbet listesi kullaniyor.
-        // Sunucu isaretleri koyar, buradaki kod baglar:
-        //   input[data-select-row]   secilebilir satir ("data-peer" varsa esi var)
-        //   [data-select-all]        basliktaki tumunu sec
-        //   [data-select-count]      "n / toplam seçili" yazan yer
-        //   [data-select-apply]      buton; formdaki data-select-confirm onay
-        //                            sablonu ({n} secili, {p} esi olan)
+        // Share row selection between chats and sync. Row inputs use data-peer to mark partners. Update the
+        // header, count and action button, then fill {n} and {p} in the confirmation template.
         function initRowSelection() {
           var boxes = Array.prototype.slice.call(document.querySelectorAll("input[data-select-row]"));
           var all = document.querySelector("[data-select-all]");
@@ -178,8 +158,7 @@ public static class Html
           var info = document.querySelector("[data-select-count]");
           var form = btn ? btn.form : null;
           if (!boxes.length) { if (btn) btn.disabled = true; return; }
-          // Temel metin bir kez aliniyor: refresh sonuna " (n)" ekliyor ve
-          // ikinci cagrida kendi ciktisini temel metin sanirdi.
+          // Capture the original button label once so repeated refreshes cannot accumulate counts.
           var label = btn ? btn.textContent.trim() : "";
           var anchor = null;
 
@@ -212,7 +191,7 @@ public static class Html
               var text = fill(form.getAttribute("data-select-confirm"), n, p);
               var codexNote = form.getAttribute("data-select-codex-note");
               if (c > 0 && codexNote) text += " " + codexNote;
-              // Esi olan satir varsa hem uyariyi hem onaydaki ek secenegi ekle.
+              // Include the warning and partner option when the selection contains paired sessions.
               var note = form.getAttribute("data-select-peer-note");
               var option = form.getAttribute("data-select-peer-option");
               if (p > 0 && note) text += " " + fill(note, n, p);
@@ -224,7 +203,7 @@ public static class Html
 
           boxes.forEach(function (box, i) {
             box.addEventListener("click", function (e) {
-              // Kendo grid'deki gibi shift ile aralik secimi.
+              // Shift-click selects a range.
               if (e.shiftKey && anchor !== null) {
                 var from = Math.min(anchor, i), to = Math.max(anchor, i);
                 for (var k = from; k <= to; k++) boxes[k].checked = box.checked;
@@ -244,9 +223,7 @@ public static class Html
           refresh();
         }
 
-        // Onizlemede kaydirdikca sonraki mesaj sayfasini yukler. Bir oturum
-        // 3000'den fazla mesaj tasiyabiliyor; hepsini birden basmak 2 MB'lik
-        // bir sayfa demekti ve tarayici onu cizerken kilitleniyordu.
+        // Load subsequent preview pages on scroll to avoid rendering thousands of messages at once.
         function initMoreLoader() {
           var el = document.querySelector("[data-more]");
           if (!el || !window.IntersectionObserver) return;
@@ -260,7 +237,7 @@ public static class Html
               .then(function (r) { return r.text(); })
               .then(function (html) {
                 el.outerHTML = html;
-                // Yeni sayfanin kendi isareti var; ona da bagla.
+                // Observe the new page's own sentinel.
                 initMoreLoader();
               })
               .catch(function (e) { el.textContent = "yüklenemedi: " + e; });
@@ -269,8 +246,7 @@ public static class Html
           io.observe(el);
         }
 
-        // Sohbet listesi sunucudan hazir geliyor; esitleme tablosu sonradan
-        // yuklendigi icin orada tekrar cagriliyor.
+        // Bind the server-rendered chat list now. The sync table binds after its preview loads.
         initRowSelection();
         initMoreLoader();
         </script>
@@ -337,11 +313,7 @@ public static class Html
         font-family:var(--body);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
       a{color:inherit;text-decoration:none}
 
-      /* Kaydirma cubugu. Chrome'da scrollbar-width/-color verilirse
-         ::-webkit-scrollbar kurallari yok sayiliyor; bu yuzden standart
-         ozellikleri yalnizca pseudo-elementi desteklemeyen tarayicilara
-         (Firefox) veriyoruz. Govde: 10px yuva, icinde 2px seffaf kenarla
-         daralan 6px'lik bir tutamak. */
+      /* Use native scrollbar properties only when WebKit pseudo-elements are unavailable. Chrome otherwise ignores the custom thumb. */
       ::-webkit-scrollbar{width:10px;height:10px}
       ::-webkit-scrollbar-track{background:transparent}
       ::-webkit-scrollbar-thumb{background:var(--border-2);border-radius:6px;
@@ -361,17 +333,13 @@ public static class Html
       button.primary:hover{background:#c46a4f;border-color:#c46a4f;color:var(--bg)}
       button.danger{color:var(--danger);border-color:#4a2520}
       button.danger:hover{background:#3a1817;border-color:var(--danger)}
-      /* Girdiler etiketin icinde durdugu icin color:inherit ile onun soluk
-         rengini aliyordu; yazilan deger okunakli olmali. */
+      /* Give inputs their own text color so they do not inherit the muted label color. */
       input[type=number],input[type=text]{background:var(--surface);border:1px solid var(--border);
         padding:6px 10px;border-radius:4px;font-size:13px;width:96px;font-family:var(--mono);
         color:var(--text)}
       input:focus{outline:none;border-color:var(--accent)}
 
-      /* Yerel select kutusu isletim sisteminin acik temasiyla geliyordu.
-         appearance:none onu sifirlar ama oku da goturur, yerine gomulu bir
-         SVG ucgen koyuyoruz. Etiketler uppercase; secenek metni oyle
-         yazildigi gibi kalsin diye text-transform sifirlaniyor. */
+      /* Replace the native select arrow with an embedded SVG and preserve the original option text casing. */
       select{appearance:none;background-color:var(--surface);border:1px solid var(--border);
         padding:6px 30px 6px 10px;border-radius:4px;font-size:13px;font-family:var(--body);
         color:var(--text);text-transform:none;letter-spacing:normal;cursor:pointer;
@@ -380,7 +348,7 @@ public static class Html
         transition:border-color 140ms ease}
       select:hover{border-color:var(--border-2)}
       select:focus{outline:none;border-color:var(--accent)}
-      /* Acilan liste tarayicinin cizdigi katman; renkleri ayrica vermek gerek. */
+      /* Set the popup colors separately because the browser renders it in its own layer. */
       select option{background:var(--surface);color:var(--text)}
       label{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;
         text-transform:uppercase;letter-spacing:.08em}
@@ -410,8 +378,7 @@ public static class Html
 
       .main{padding:28px;overflow-y:auto;min-height:0}
       .panel-header{margin-bottom:20px}
-      /* Sohbetler sekmesinde her piksel listeye gitsin: baslik ve arac cubugu
-         daralir, aciklama satiri gizlenir (ayni bilgi sekme adinda zaten var). */
+      /* Keep the header and toolbar compact to leave room for chats. */
       .main.fill .panel-header{margin-bottom:12px}
       .main.fill .filterbar{margin-bottom:12px}
       .main.fill .toolbar{margin-top:12px;padding-top:12px}
@@ -432,7 +399,7 @@ public static class Html
       .agentbar a.active{color:var(--bg);background:var(--accent)}
       .agentbar a.codex.active{background:var(--teal)}
 
-      /* Ajan secici solda, arama sagda; dar ekranda alt alta gecerler. */
+      /* Place search opposite the client selector and stack them on narrow screens. */
       .filterbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
       .filterbar .agentbar{margin:0}
       .searchbox{display:flex;gap:8px;align-items:center;margin-left:auto}
@@ -440,17 +407,14 @@ public static class Html
       .searchbox .clear{color:var(--muted);font-size:18px;line-height:1;padding:0 6px}
       .searchbox .clear:hover{color:var(--accent)}
 
-      /* Yukseklik hesapla degil, akisla belirleniyor. Once calc(100vh - 320px)
-         yaziyordu; ustteki basligin gercek yuksekligiyle tutmadigi icin izgara
-         tasip SAYFAYI da kaydiriyordu, boylece hem ic ice iki kaydirma cikiyor
-         hem de alttaki arac cubugu ekran disinda kaliyordu. */
+      /* Let the grid fill the remaining height. A fixed viewport offset caused nested scrolling and pushed the toolbar off screen. */
       .main.fill{overflow:hidden;display:flex;flex-direction:column;gap:0}
       .main.fill > *{flex:none}
       .main.fill > .chats-grid{flex:1 1 auto;min-height:200px}
 
       .chats-grid{display:grid;grid-template-columns:minmax(220px,1fr) minmax(300px,1.3fr) 2fr;
         gap:0;border:1px solid var(--border);border-radius:4px;overflow:hidden;min-height:0}
-      /* Sutun basligi kaymasin: uzun listede hangi sutunda oldugun kaybolmasin. */
+      /* Keep column headers visible while scrolling. */
       .chats-col{border-right:1px solid var(--border);overflow-y:auto;padding:0 12px 12px;
         min-height:0}
       .chats-col:last-child{border-right:none}
@@ -472,7 +436,7 @@ public static class Html
       .session-card{border:1px solid var(--border);border-radius:3px;padding:9px 10px;
         margin-bottom:6px;background:var(--surface)}
       .session-card.active{border-color:var(--accent);background:var(--accent-soft)}
-      /* Secili kart: aktif olandan ayirt edilsin diye sol seritle. */
+      /* A left border distinguishes a selected card from the active card. */
       .session-card.sel{border-color:var(--border-2);box-shadow:inset 3px 0 0 var(--accent)}
       .session-card .top input[type=checkbox]{flex:none}
       .col-title input[type=checkbox]{margin-right:6px;vertical-align:-1px}
@@ -506,7 +470,7 @@ public static class Html
       .tool-block.tool-result.error .tname{color:var(--danger)}
       .tool-block pre{margin:0;font-family:var(--mono);font-size:11px;color:var(--muted);
         white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto}
-      /* Onizlemedeki sayfa isareti; gorunur olunca sonraki mesajlar yukleniyor. */
+      /* Load more messages when the preview sentinel becomes visible. */
       .more{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
         color:var(--muted-2);text-align:center;padding:14px 0 6px;border-top:1px dashed var(--border-2);
         margin-top:10px}
@@ -517,10 +481,9 @@ public static class Html
       .toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px;
         padding-top:16px;border-top:1px solid var(--border)}
       .toolbar form{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-      /* Proje capindaki yikici islemler saga toplanir; asil islem solda kalir. */
+      /* Group destructive project actions on the right and keep the primary action on the left. */
       .toolbar-end{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-left:auto}
-      /* Filtre etiketleri cumle gibi okunsun; genel label kurali hepsini
-         BUYUK HARF yapiyor ve arac cubugunda bagirir gibi duruyordu. */
+      /* Preserve sentence case for filter labels. */
       label.plain{text-transform:none;letter-spacing:normal;font-size:12px;color:var(--muted)}
       label.plain input[type=number]{width:74px}
 
@@ -576,7 +539,7 @@ public static class Html
       .tile.gold .v{color:var(--gold)}
       .tile.danger .v{color:var(--danger)}
 
-      /* Genis tablo sayfayi degil kendi kutusunu kaydirsin */
+      /* Scroll wide tables inside their container. */
       .table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:4px;margin-top:8px}
       table.sync{width:100%;min-width:1100px;border-collapse:collapse;font-size:12px;table-layout:fixed}
       table.sync th{text-align:left;font-family:var(--mono);font-size:9px;letter-spacing:.12em;
@@ -593,7 +556,7 @@ public static class Html
       table.sync .act.upd{color:var(--gold)}
       table.sync td.cbx,table.sync th.cbx{text-align:center;padding-left:0;padding-right:0}
       table.sync tbody tr:hover{background:var(--surface)}
-      /* Secili satir: sol kenarda ince bir seritle, arkaplani bogmadan. */
+      /* Mark selected rows with a subtle left border. */
       table.sync tbody tr.sel{background:var(--accent-soft)}
       table.sync tbody tr.sel td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
       table.sync tbody tr:not(.sel){color:var(--muted-2)}
@@ -608,11 +571,11 @@ public static class Html
       .modal{background:var(--surface);border:1px solid var(--border-2);border-radius:6px;
         padding:22px 24px;max-width:520px;width:100%;box-shadow:0 18px 50px #00000066}
       .modal h3{font-family:var(--display);font-weight:400;font-size:19px;margin:0 0 10px}
-      /* Uzun bir onay metni modali ekran disina tasirmasin. */
+      /* Keep long confirmation messages within the viewport. */
       .modal .body{color:var(--text-soft);font-size:13px;line-height:1.6;white-space:pre-wrap;
         margin-bottom:18px;max-height:50vh;overflow-y:auto}
       .modal .actions{display:flex;gap:10px;justify-content:flex-end}
-      /* Onaydaki ek secim: metinden ayri dursun ki gozden kacmasin. */
+      /* Separate the optional checkbox from the confirmation text so it stays visible. */
       .modal-opt{display:flex;align-items:center;gap:9px;margin:0 0 18px;padding:11px 13px;
         border:1px solid var(--border-2);border-radius:4px;background:var(--surface-2);
         color:var(--text-soft);font-size:13px;text-transform:none;letter-spacing:normal;

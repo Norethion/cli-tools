@@ -11,9 +11,8 @@ public enum TurnBlockKind
 }
 
 /// <summary>
-/// Bir asistan turunun parcasi. Tool cagrisi ve sonucu AYRI bloklar ama daima
-/// birlikte tasinir: deneyde eslesen sonucu olmayan bir tool blogu hedef
-/// tarafta sessizce dusuruldu, yani yalniz cagri yazmak hic yazmamakla ayni.
+/// Part of an assistant turn. Transfer tool calls and results together as separate blocks because the target
+/// drops unmatched calls.
 /// </summary>
 public sealed record TurnBlock(
     TurnBlockKind Kind,
@@ -23,8 +22,7 @@ public sealed record TurnBlock(
     bool IsError = false);
 
 /// <summary>
-/// Bir kullanici mesaji ve ardindan gelen asistan aktivitesi. Iki tarafin
-/// ayristiricisi da bu sekle cevirir; karsilastirma ve uretim bunun uzerinden.
+/// A user message and subsequent assistant activity in the common format used for comparison and writing.
 /// </summary>
 public sealed record ConversationTurn(
     string UserText,
@@ -35,17 +33,14 @@ public sealed record ConversationTurn(
     private string? _signature;
 
     /// <summary>
-    /// Turun mantiksal imzasi. Zaman damgasi, id, model adi ve CLI surumu
-    /// KASTEN disarida: ayna her seferinde yeniden uretildigi icin bunlar
-    /// degisiyor ve dosya bayt hash'i sahte cakisma uretiyordu.
-    ///
+    /// Logical turn signature. Exclude timestamps, IDs, model names and CLI versions because a transfer can
+    /// change them without changing the conversation.
     /// </summary>
     public string Signature => _signature ??= Compute();
 
     private string Compute()
     {
-        // Uzunluk onekli kodlama: ayirici karaktere gerek yok, iki farkli
-        // icerik ayni diziyi asla uretemez.
+        // Prefix each value with its length to keep concatenated fields unambiguous.
         var sb = new StringBuilder();
         Field(sb, "u", UserText);
         foreach (var block in Assistant)
@@ -57,9 +52,7 @@ public sealed record ConversationTurn(
                 _ => "t",
             };
             Field(sb, tag, block.ToolName ?? "");
-            // Tool argumanlari JSON; iki CLI ayni belgeyi farkli bosluklarla
-            // yaziyor ({"a":1} ve {"a": 1}). Bicimlendirme anlamsal degil,
-            // imzaya girerse her kosuda sahte cakisma cikar.
+            // Ignore differences in JSON spacing when comparing tool arguments across clients.
             Field(sb, "v", block.Kind == TurnBlockKind.ToolCall
                 ? CanonicalJson(block.Text)
                 : block.Text);
@@ -69,9 +62,7 @@ public sealed record ConversationTurn(
     }
 
     /// <summary>
-    /// JSON'u anahtar sirasi ve bosluklardan bagimsiz tek bir bicime indirger.
-    /// Gecerli JSON degilse (Codex custom_tool_call bazen duz metin tasiyor)
-    /// metnin kendisi kullanilir.
+    /// Normalizes JSON key order and whitespace. Preserve plain text arguments from Codex custom_tool_call.
     /// </summary>
     internal static string CanonicalJson(string? text)
     {
@@ -96,8 +87,7 @@ public sealed record ConversationTurn(
             case System.Text.Json.JsonValueKind.Object:
                 sb.Append('{');
                 var first = true;
-                // Anahtarlari siraliyoruz: iki taraf ayni alanlari farkli
-                // sirayla yazsa bile imza degismesin.
+                // Sort keys so field order cannot change the signature.
                 foreach (var property in element.EnumerateObject()
                              .OrderBy(p => p.Name, StringComparer.Ordinal))
                 {
@@ -134,10 +124,7 @@ public sealed record ConversationTurn(
         sb.Append(tag).Append(normalized.Length).Append(':').Append(normalized);
     }
 
-    /// <summary>
-    /// Satir sonu ve bosluk farklari iki format arasinda kacinilmaz (biri CRLF
-    /// yaziyor, digeri LF); imza bunlara takilmamali.
-    /// </summary>
+    /// <summary>Normalize whitespace and line endings across transcript formats.</summary>
     internal static string Normalize(string? text)
     {
         if (string.IsNullOrEmpty(text)) return "";
@@ -158,16 +145,16 @@ public sealed record ConversationTurn(
     }
 }
 
-/// <summary>Bir tarafin sohbeti, tarafsiz sekle cevrilmis hali.</summary>
+/// <summary>One client's conversation in the shared format.</summary>
 public sealed record Conversation
 {
     public required Models.AgentKind Agent { get; init; }
     public required string Path { get; init; }
 
-    /// <summary>O taraftaki yerel kimlik: Claude sessionId veya Codex thread id.</summary>
+    /// <summary>Local Claude session ID or Codex thread ID.</summary>
     public required string NativeId { get; init; }
 
-    /// <summary>Dosyaya gomulu tarafsiz kimlik; henuz eslesmemisse null.</summary>
+    /// <summary>Embedded conversation ID, or null before pairing.</summary>
     public string? ConversationId { get; init; }
 
     public string? Cwd { get; init; }
@@ -177,31 +164,28 @@ public sealed record Conversation
     public string? GitBranch { get; init; }
     public required IReadOnlyList<ConversationTurn> Turns { get; init; }
 
-    /// <summary>Son Claude ozetinin turu; onceki turlar arsivde kalir.</summary>
+    /// <summary>Turn containing the latest Claude summary. Earlier turns remain in the archive.</summary>
     public int? CompactionTurnIndex { get; init; }
 
     private readonly IReadOnlyList<string>? _signatures;
     private readonly bool? _isConversation;
     private readonly long? _lastTs;
 
-    /// <summary>
-    /// Tur imzalari. Onbellekten gelen kayitlar turlarin ICERIGINI tasimaz,
-    /// dogrudan imzalari verir; karsilastirma icin bu yeterli.
-    /// </summary>
+    /// <summary>Cached conversations provide only turn signatures, which are sufficient for comparison.</summary>
     public IReadOnlyList<string> Signatures
     {
         get => _signatures ?? [.. Turns.Select(t => t.Signature)];
         init => _signatures = value;
     }
 
-    /// <summary>Asistan cevabi hic yoksa sohbet degil (orn. sadece /login yazilmis oturum).</summary>
+    /// <summary>Ignore sessions with no assistant response, such as a lone /login command.</summary>
     public bool IsConversation
     {
         get => _isConversation ?? (Turns.Count > 0 && Turns.Any(t => t.Assistant.Count > 0));
         init => _isConversation = value;
     }
 
-    /// <summary>Onbellekten gelenlerde Turns bos olabilir; sayim imzalardan.</summary>
+    /// <summary>Count signatures because cached conversations may have an empty Turns list.</summary>
     public int TurnCount => Signatures.Count;
 
     public long? FirstTs => Turns.Count > 0 ? Turns[0].UserTs : null;
@@ -211,6 +195,6 @@ public sealed record Conversation
         init => _lastTs = value;
     }
 
-    /// <summary>Icerik yuklu mu; degilse yazmadan once yeniden ayristirmak gerekir.</summary>
+    /// <summary>Indicates whether the turn content is available or must be parsed again before writing.</summary>
     public bool HasContent => Turns.Count > 0 || Signatures.Count == 0;
 }

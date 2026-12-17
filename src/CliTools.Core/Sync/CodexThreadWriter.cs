@@ -6,11 +6,8 @@ using Microsoft.Data.Sqlite;
 namespace CliTools.Core.Sync;
 
 /// <summary>
-/// Codex'in threads tablosuna kayit yazar.
-///
-/// INSERT OR REPLACE kullanmiyoruz: satiri komple degistirmek kullanicinin o
-/// thread'e verdigi adi, pin/arsiv durumunu, bolum bilgisini ve token sayacini
-/// siliyordu. Sadece icerikle ilgili sutunlar guncelleniyor.
+/// Updates only content columns in the Codex threads table. Replacing the row would lose the user's title, pin,
+/// archive state, section and token count.
 /// </summary>
 public static class CodexThreadWriter
 {
@@ -34,7 +31,7 @@ public static class CodexThreadWriter
           cwd          = excluded.cwd
         """;
 
-    /// <summary>Yeni thread kaydi; varsa yalnizca icerik sutunlarini tazeler.</summary>
+    /// <summary>Inserts a thread or updates its content columns if it already exists.</summary>
     public static void Upsert(SqliteConnection connection, JsonObject template, string threadId,
         string rolloutPath, Conversation source)
     {
@@ -67,7 +64,7 @@ public static class CodexThreadWriter
 
     internal static bool RestoreName(SqliteConnection connection, string indexPath, string threadId, string fallback)
     {
-        // Codex ile aynı kilidi kullan, açık bir oturumun adını ezme.
+        // Use the same lock as Codex to avoid overwriting the title of an active session.
         using var indexLock = new FileStream(indexPath + ".lock", FileMode.OpenOrCreate,
             FileAccess.ReadWrite, FileShare.ReadWrite);
         if (!OperatingSystem.IsMacOS()) indexLock.Lock(0, long.MaxValue);
@@ -102,7 +99,7 @@ public static class CodexThreadWriter
             }.ToJsonString(Jsonl.Compact)]);
         }
 
-        // Eski geçmiş biçiminde ad dizinde, sayfalı biçimde SQLite name alanında tutulur.
+        // Legacy history stores titles in the index. Paginated history uses the SQLite name column.
         using var update = connection.CreateCommand();
         update.CommandText = paginated
             ? "UPDATE threads SET name = $name WHERE id = $id AND trim(coalesce(name, '')) = ''"
@@ -122,7 +119,7 @@ public static class CodexThreadWriter
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Ileri sarmadan sonra thread'i listede yukari tasir.</summary>
+    /// <summary>Moves the thread up the list after a fast-forward.</summary>
     public static void TouchRecency(SqliteConnection connection, string threadId, long lastTs)
     {
         if (lastTs <= 0) return;
@@ -138,10 +135,7 @@ public static class CodexThreadWriter
         command.ExecuteNonQuery();
     }
 
-    /// <summary>
-    /// preview bos olursa Codex thread'i kendi listesinde HIC gostermiyor
-    /// (gorunurluk sorgusu "preview <> ''"), o yuzden bos birakilamaz.
-    /// </summary>
+    /// <summary>Codex hides threads with an empty preview.</summary>
     private static string Preview(Conversation source)
     {
         var first = source.Turns.Count > 0 ? source.Turns[0].UserText : source.Title ?? "";

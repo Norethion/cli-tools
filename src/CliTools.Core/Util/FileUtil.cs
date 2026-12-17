@@ -4,11 +4,7 @@ namespace CliTools.Core.Util;
 
 public static class FileUtil
 {
-    /// <summary>
-    /// Paylasimli okuma. Claude Code ve Codex acik oturumun transkript dosyasini
-    /// yazmak icin tutuyor; varsayilan FileShare.Read ile acmak "another process"
-    /// hatasi verirdi. Panel surekli calistigi icin bu durum kacinilmaz.
-    /// </summary>
+    /// <summary>Allows concurrent writes while reading transcripts that Claude Code or Codex keeps open.</summary>
     public static FileStream OpenShared(string path)
         => new(path, FileMode.Open, FileAccess.Read,
             FileShare.ReadWrite | FileShare.Delete);
@@ -17,12 +13,8 @@ public static class FileUtil
         => new(OpenShared(path), Encoding.UTF8);
 
     /// <summary>
-    /// JSONL dosyasinin sonuna satir ekler.
-    ///
-    /// Iki ayrinti onemli: satir sonu daima "\n" (StreamWriter varsayilani
-    /// Windows'ta CRLF ve transkriptler saf LF, aradaki tek CRLF dosyayi
-    /// biciminden ayirir), ve dosya satir sonuyla bitmiyorsa once o eklenir
-    /// (aksi halde yeni satir son kaydin uzerine yapisip onu bozar).
+    /// Appends LF-terminated JSONL records. If the previous record lacks a final newline, insert one before
+    /// appending to avoid joining two records.
     /// </summary>
     public static void AppendLines(string path, IEnumerable<string> lines)
     {
@@ -34,12 +26,8 @@ public static class FileUtil
     }
 
     /// <summary>
-    /// Dosyanin son <paramref name="maxBytes"/> baytindaki tam satirlar.
-    /// Ortadan baslandiysa ilk satir yarim kalmis olabilir, o atilir.
-    ///
-    /// "Son sunu tasiyan kayit" aramalari icin: rollout dosyalari 400 MB'a
-    /// cikabiliyor ve son bir degeri ogrenmek icin tamamini okumak gereksiz.
-    /// Pencerede bulunamazsa cagiran tarafin tam taramaya donmesi beklenir.
+    /// Reads complete lines from the last <paramref name="maxBytes"/> bytes, skipping an incomplete first line.
+    /// Fall back to a full scan if the desired record is outside the window.
     /// </summary>
     public static IReadOnlyList<string> TailLines(string path, int maxBytes)
     {
@@ -63,14 +51,8 @@ public static class FileUtil
     }
 
     /// <summary>
-    /// Dosyayi atomik degistirir: gecici dosyaya yazip yerine taşır, boylece
-    /// yarim yazilmis bir dosya hic olusmaz. <paramref name="backup"/> ile
-    /// once ".bak" kopyasi alinir.
-    ///
-    /// Dort ayri yerde (settings.json, config.toml, esitleme durumu, imza
-    /// onbellegi) elle tekrarlaniyordu ve kopyalar birbirinden ayrisiyordu:
-    /// biri yedegi File.Exists ile koruyor, digeri korumuyordu; biri ust
-    /// klasoru olusturuyor, digeri olusturmuyordu.
+    /// Writes a temporary file and moves it into place atomically. Set <paramref name="backup"/> to save a .bak
+    /// copy first.
     /// </summary>
     public static void WriteAtomic(string path, string content, bool backup = false)
     {
@@ -81,7 +63,7 @@ public static class FileUtil
         File.Move(tmp, path, overwrite: true);
     }
 
-    /// <summary>Dosyayi satir satir akitir; tamami bellege alinmaz.</summary>
+    /// <summary>Streams the file one line at a time.</summary>
     public static IEnumerable<string> ReadLines(string path)
     {
         StreamReader reader;
@@ -118,14 +100,8 @@ public static class FileUtil
     }
 
     /// <summary>
-    /// Okuyucunun KALANINDAKI satir sayisi. Blok blok okuyup yeni satirlari
-    /// sayiyor: ReadLine ile saymak dosyadaki her satir icin bir string
-    /// uretiyordu ve 96 MB'lik bir projede liste cizimine yuz milisaniyeler
-    /// ekliyordu.
-    ///
-    /// Cevap ReadLine ile ayni: son satir yeni satirla bitmiyorsa o da sayilir.
-    /// Okuyucu disaridan geldigi icin ozeti cikaran kod ilk 300 satiri okuyup
-    /// gerisini buraya birakabiliyor, yani dosya yine TEK kez geziliyor.
+    /// Counts remaining lines in blocks without allocating a string per line. Include a final unterminated line
+    /// as ReadLine does so summaries and counts can share one pass.
     /// </summary>
     public static int CountRemainingLines(TextReader reader)
     {
