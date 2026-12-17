@@ -18,6 +18,9 @@ if ((Get-ItemPropertyValue $run -Name CliTools) -ne ('"' + $exe + '" --startup')
 # An upgrade must preserve the choice to disable startup from the tray menu.
 Remove-ItemProperty -LiteralPath $run -Name CliTools
 $env:USER_PROFILE = Join-Path $env:RUNNER_TEMP 'CliToolsTest'
+$env:CONFIG_DIR = Join-Path $env:USER_PROFILE 'config'
+New-Item -ItemType Directory -Path $env:CONFIG_DIR -Force | Out-Null
+Set-Content -LiteralPath (Join-Path $env:CONFIG_DIR 'language') -Value 'tr' -Encoding ascii
 $env:LISTEN_URL = 'http://localhost:5098'
 $first = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 5098)
 $second = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 5099)
@@ -34,6 +37,10 @@ try {
         } catch { Start-Sleep -Milliseconds 500 }
     }
     if (!$health.ok) { throw 'The dashboard did not start on port 5100.' }
+    $page = Invoke-WebRequest -Uri 'http://localhost:5100/' -NoProxy -TimeoutSec 5
+    if ($page.Content -notmatch 'lang="tr"' -or $page.Content -notmatch 'Paneli açmak') {
+        throw 'The installed app did not load the saved Turkish interface.'
+    }
 }
 finally {
     $first.Stop()

@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using CliTools.Core.Localization;
 using CliTools.Core.Models;
 using CliTools.Core.Usage;
 
@@ -137,7 +139,7 @@ public class UsageServiceTests
 
         Assert.True(snapshot.Ok);
         Assert.Equal(46.0, snapshot.CurrentSession!.Percent);
-        Assert.Equal("Haftalık · tümü", Assert.Single(snapshot.Windows).Label);
+        Assert.Equal(Ui.WeeklyAll, Assert.Single(snapshot.Windows).Label);
         Assert.Equal("max", snapshot.Plan);
     }
 
@@ -177,8 +179,8 @@ public class UsageServiceTests
             """));
 
         Assert.Equal(4, snapshot.CurrentSession!.Percent);
-        Assert.Equal("5 saatlik", snapshot.CurrentSession.Label);
-        Assert.Equal("Haftalık", Assert.Single(snapshot.Windows).Label);
+        Assert.Equal(string.Format(Ui.Hours, 5), snapshot.CurrentSession.Label);
+        Assert.Equal(Ui.Weekly, Assert.Single(snapshot.Windows).Label);
         Assert.Equal("pro", snapshot.Plan);
     }
 
@@ -221,10 +223,24 @@ public class UsageServiceTests
     }
 
     [Theory]
-    [InlineData(604800, "Haftalık")]
-    [InlineData(1209600, "2 haftalık")]
-    [InlineData(86400, "1 günlük")]
-    [InlineData(18000, "5 saatlik")]
-    public void WindowLabel_DescribesTheRollingWindow(int seconds, string expected)
-        => Assert.Equal(expected, UsageService.WindowLabel(Json($$"""{"limit_window_seconds":{{seconds}}}""")));
+    [InlineData(604800, "Haftalık", "Weekly")]
+    [InlineData(1209600, "2 haftalık", "2-week window")]
+    [InlineData(86400, "1 günlük", "1-day window")]
+    [InlineData(18000, "5 saatlik", "5-hour window")]
+    public void WindowLabel_DescribesTheRollingWindow(int seconds, string turkish, string english)
+    {
+        var window = Json($$"""{"limit_window_seconds":{{seconds}}}""");
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("tr-TR");
+            Assert.Equal(turkish, UsageService.WindowLabel(window));
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal(english, UsageService.WindowLabel(window));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
 }

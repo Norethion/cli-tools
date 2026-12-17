@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Cryptography;
+using CliTools.Core.Localization;
 
 namespace CliTools.Web;
 
@@ -48,7 +49,7 @@ internal sealed class LocalSession
             if (request.Path.StartsWithSegments("/dashboard") && request.Cookies[Cookie] != _session)
             {
                 http.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                await http.Response.WriteAsync("Paneli CliTools kısayolundan yeniden açın.");
+                await http.Response.WriteAsync(Ui.Reopen);
                 return;
             }
             await next(http);
@@ -70,9 +71,9 @@ internal sealed class LocalSession
     }
 
     // The URL fragment stays out of HTTP requests, server logs and redirect targets.
-    private const string LaunchPage = """
-        <!doctype html><html lang="tr"><meta charset="utf-8"><title>CliTools</title>
-        <p>Paneli açmak için CliTools kısayolunu kullanın.</p>
+    private static string LaunchPage => $$"""
+        <!doctype html><html lang="{{LanguagePreference.Code}}"><meta charset="utf-8"><title>CliTools</title>
+        <p>{{Endpoints.Html.E(Ui.LaunchHint)}}</p>
         <script>
         const ticket = location.hash.slice(1);
         history.replaceState(null, "", "/");

@@ -13,6 +13,7 @@ using CliTools.Web.Endpoints;
 using CliTools.Web.Logging;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.Win32;
+using CliTools.Core.Localization;
 
 namespace CliTools.Web;
 
@@ -28,7 +29,7 @@ internal static class Program
         }
         catch (Exception error)
         {
-            MessageBox.Show(error.Message, "CliTools başlatılamadı", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(error.Message, Ui.StartupFailed, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -45,10 +46,13 @@ internal static class Program
 
         var session = new LocalSession();
         using var app = Start(config, session);
+        var language = app.Services.GetRequiredService<LanguagePreference>();
+        language.Apply();
         var address = app.Urls.Single();
 
         void OpenPanel()
         {
+            language.Apply();
             startup = false;
             try
             {
@@ -57,16 +61,39 @@ internal static class Program
             }
             catch (Win32Exception)
             {
-                MessageBox.Show("Varsayılan tarayıcıyı ayarlayıp paneli tekrar açın.", "CliTools");
+                MessageBox.Show(Ui.BrowserError, "CliTools");
             }
         }
 
         using var menu = new ContextMenuStrip();
-        menu.Items.Add("Paneli aç", null, (_, _) => OpenPanel());
+        var open = menu.Items.Add(Ui.OpenDashboard, null, (_, _) => OpenPanel());
         var installed = string.Equals(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Norethion\CliTools",
             "Executable", null) as string, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase);
-        if (installed) menu.Items.Add(StartupOption());
-        menu.Items.Add("Çıkış", null, (_, _) => Application.ExitThread());
+        var startupOption = installed ? StartupOption() : null;
+        if (startupOption is not null) menu.Items.Add(startupOption);
+        var languageMenu = new ToolStripMenuItem(Ui.Language);
+        var turkish = new ToolStripMenuItem("Türkçe", null, (_, _) => SetLanguage("tr"));
+        var english = new ToolStripMenuItem("English", null, (_, _) => SetLanguage("en"));
+        languageMenu.DropDownItems.AddRange([turkish, english]);
+        menu.Items.Add(languageMenu);
+        var exit = menu.Items.Add(Ui.Exit, null, (_, _) => Application.ExitThread());
+        menu.Opening += (_, _) =>
+        {
+            language.Apply();
+            open.Text = Ui.OpenDashboard;
+            if (startupOption is not null) startupOption.Text = Ui.StartWithWindows;
+            languageMenu.Text = Ui.Language;
+            turkish.Checked = LanguagePreference.Code == "tr";
+            english.Checked = LanguagePreference.Code == "en";
+            exit.Text = Ui.Exit;
+        };
+
+        void SetLanguage(string code)
+        {
+            if (!language.Save(code)) MessageBox.Show(Ui.SaveLanguageError, "CliTools");
+            language.Apply();
+        }
+
         using var icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         using var tray = new NotifyIcon { Icon = icon, Text = $"CliTools · {address}", ContextMenuStrip = menu, Visible = true };
         tray.DoubleClick += (_, _) => OpenPanel();
@@ -91,7 +118,11 @@ internal static class Program
                 timer.Stop();
                 // Wait for exit if the user opened the dashboard to avoid interrupting their work.
                 if (startup) Application.ExitThread();
-                else tray.ShowBalloonTip(8000, "CliTools", $"{pending.Version} sürümü çıkışta kurulacak.", ToolTipIcon.Info);
+                else
+                {
+                    language.Apply();
+                    tray.ShowBalloonTip(8000, "CliTools", string.Format(Ui.UpdateReady, pending.Version), ToolTipIcon.Info);
+                }
             }
             catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException
                                           or OperationCanceledException or JsonException)
@@ -113,14 +144,15 @@ internal static class Program
         }
         catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            MessageBox.Show("Güncelleme başlatılamadı. CliTools'u yeniden açın.", "CliTools");
+            language.Apply();
+            MessageBox.Show(Ui.UpdateError, "CliTools");
         }
     }
 
     private static ToolStripMenuItem StartupOption()
     {
         const string run = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        var item = new ToolStripMenuItem("Windows açılışında başlat") { CheckOnClick = true };
+        var item = new ToolStripMenuItem(Ui.StartWithWindows) { CheckOnClick = true };
         using var key = Registry.CurrentUser.OpenSubKey(run);
         item.Checked = key?.GetValue("CliTools") is string;
         item.Click += (_, _) =>
@@ -134,7 +166,7 @@ internal static class Program
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
                 item.Checked = !item.Checked;
-                MessageBox.Show("Windows başlangıç ayarı değiştirilemedi.", "CliTools");
+                MessageBox.Show(Ui.StartupSettingError, "CliTools");
             }
         };
         return item;
@@ -191,6 +223,7 @@ internal static class Program
         builder.Services.AddSingleton<ChatDeleter>();
         builder.Services.AddSingleton<UsageService>();
         builder.Services.AddSingleton<ClaudeLogin>();
+        builder.Services.AddSingleton(new LanguagePreference(config));
 
         builder.Services.AddHttpClient("usage", client =>
             {
@@ -201,6 +234,13 @@ internal static class Program
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 
         var app = builder.Build();
+        var language = app.Services.GetRequiredService<LanguagePreference>();
+        app.Use((http, next) =>
+        {
+            language.Apply();
+            http.Response.Headers.ContentLanguage = LanguagePreference.Code;
+            return next(http);
+        });
         session.Protect(app, new Uri(config.ListenUrl).Host);
         app.MapDashboardEndpoints();
         return app;

@@ -6,6 +6,7 @@ using CliTools.Core.Config;
 using CliTools.Core.Models;
 using CliTools.Core.Util;
 using Microsoft.Data.Sqlite;
+using CliTools.Core.Localization;
 
 namespace CliTools.Core.Sync;
 
@@ -36,12 +37,12 @@ public sealed class SyncService(
     public SyncReport Run(SyncOptions options)
     {
         if (!Directory.Exists(config.ClaudeProjectsDir))
-            return Blocked($"Claude oturum dizini yok: {config.ClaudeProjectsDir}");
+            return Blocked(string.Format(Ui.MissingClaude, config.ClaudeProjectsDir));
         if (!stateDb.IsAvailable)
-            return Blocked($"Codex durum veritabani yok: {config.CodexHome}\\state_*.sqlite");
+            return Blocked(string.Format(Ui.MissingDatabase, Path.Combine(config.CodexHome, "state_*.sqlite")));
 
         if (!_gate.Wait(TimeSpan.FromSeconds(options.Apply ? 120 : 30)))
-            return Blocked("Baska bir esitleme suruyor, birazdan tekrar deneyin.");
+            return Blocked(Ui.SyncRunning);
 
         try
         {
@@ -459,7 +460,7 @@ public sealed class SyncService(
                 _templateProbed = true;
             }
             return _template ?? throw new InvalidOperationException(
-                "session_meta sablonu bulunamadi; Codex'in kendi urettigi bir oturum gerekiyor");
+                Ui.NoTemplate);
         }
 
         public void Dispose() => _connection?.Dispose();
@@ -581,7 +582,7 @@ public sealed class SyncService(
                 var root = side == AgentKind.Codex ? config.CodexSessionsDir : config.ClaudeProjectsDir;
                 if (!PathUtil.IsUnder(path, root))
                 {
-                    errors.Add($"{System.IO.Path.GetFileName(path)}: hedef dizin disinda, atlandi");
+                    errors.Add(string.Format(Ui.SkipOutside, System.IO.Path.GetFileName(path)));
                     skipped++;
                     continue;
                 }
@@ -590,7 +591,7 @@ public sealed class SyncService(
                 // prove ownership.
                 if (!ConversationLink.WasCreatedByUs(path, side))
                 {
-                    errors.Add($"{System.IO.Path.GetFileName(path)}: aktarim izi yok, atlandi");
+                    errors.Add(string.Format(Ui.SkipUnmarked, System.IO.Path.GetFileName(path)));
                     skipped++;
                     continue;
                 }
@@ -636,7 +637,7 @@ public sealed class SyncService(
         {
             var state = LoadState();
             var pair = state.Pairs.FirstOrDefault(p => p.ConversationId == conversationId)
-                       ?? throw new FileNotFoundException($"eslesme bulunamadi: {conversationId}");
+                       ?? throw new FileNotFoundException(string.Format(Ui.PairNotFound, conversationId));
 
             var nowSec = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             var cache = OpenCache();
@@ -646,14 +647,14 @@ public sealed class SyncService(
                 // Preserve both conversations and remove only their link.
                 state.Pairs.Remove(pair);
                 SaveState(state);
-                return "Eşleşme koparıldı; iki sohbet bağımsız devam ediyor.";
+                return Ui.Unlinked;
             }
 
             var keepClaude = resolution == ConflictResolution.KeepClaude;
             var sourcePath = keepClaude ? pair.ClaudePath : pair.CodexPath;
             var targetPath = keepClaude ? pair.CodexPath : pair.ClaudePath;
             if (sourcePath is null || !File.Exists(sourcePath))
-                throw new FileNotFoundException("kazanan taraf diskte yok");
+                throw new FileNotFoundException(Ui.MissingWinner);
 
             // Back up the side that will be replaced before rebuilding it.
             if (targetPath is not null && File.Exists(targetPath))
@@ -684,8 +685,8 @@ public sealed class SyncService(
             cache.Save();
 
             return keepClaude
-                ? "Claude tarafı korundu; Codex tarafı bir sonraki eşitlemede yeniden üretilecek."
-                : "Codex tarafı korundu; Claude tarafı bir sonraki eşitlemede yeniden üretilecek.";
+                ? string.Format(Ui.KeptSide, "Claude", "Codex")
+                : string.Format(Ui.KeptSide, "Codex", "Claude");
         }
         finally
         {
@@ -714,7 +715,7 @@ public sealed class SyncService(
     public ReconcileResult Reconcile()
     {
         if (!_gate.Wait(TimeSpan.FromSeconds(30)))
-            throw new TimeoutException("esitleme durumu mesgul");
+            throw new TimeoutException(Ui.SyncBusy);
         try
         {
 

@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AllMessages" xml:space="preserve"><value>Toplam mesaj sayısı {0}</value></data>
+  <data name="AlreadyReconciled" xml:space="preserve"><value>Tablo diskle uyumlu. Kayıt sayısı {0}.</value></data>
+  <data name="Apply" xml:space="preserve"><value>Uygula</value></data>
+  <data name="ApplyCount" xml:space="preserve"><value>Seçili aktarım sayısı {n}. Uygulamak istiyor musunuz?</value></data>
+  <data name="ApplyUnavailable" xml:space="preserve"><value>Uygula (önizleme yok)</value></data>
+  <data name="Assistant" xml:space="preserve"><value>Asistan</value></data>
+  <data name="BothDirections" xml:space="preserve"><value>İki yön</value></data>
+  <data name="BrowserError" xml:space="preserve"><value>Varsayılan tarayıcıyı ayarlayıp paneli tekrar açın.</value></data>
+  <data name="Cache" xml:space="preserve"><value>Önbellek</value></data>
+  <data name="CacheFolders" xml:space="preserve"><value>Önbellek klasörleri</value></data>
+  <data name="CacheHint" xml:space="preserve"><value>Yalnızca izin verilen geçici klasörlerin içeriğini temizleyebilirsiniz.</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Vazgeç</value></data>
+  <data name="Chats" xml:space="preserve"><value>Sohbetler</value></data>
+  <data name="ClaudeLoginError" xml:space="preserve"><value>Claude girişi tamamlanamadı. VS Code üzerinden oturum açıp Yenile’ye basabilirsiniz.</value></data>
+  <data name="ClaudeLoginRequired" xml:space="preserve"><value>Claude Code oturumu gerekli. Aynı Windows hesabındaki VS Code eklentisinden giriş yapıp Yenile’ye basabilirsiniz.</value></data>
+  <data name="ClaudeOnly" xml:space="preserve"><value>Sadece Claude</value></data>
+  <data name="ClaudePluginsHint" xml:space="preserve"><value>Değişiklikler {0} dosyasına kaydedilir.</value></data>
+  <data name="ClaudeSessions" xml:space="preserve"><value>Claude oturumu</value></data>
+  <data name="ClearSearch" xml:space="preserve"><value>Aramayı temizle</value></data>
+  <data name="ClearSelected" xml:space="preserve"><value>Seçilenleri boşalt</value></data>
+  <data name="CodexDeleteError" xml:space="preserve"><value>Codex oturumu silinemedi. {0}</value></data>
+  <data name="CodexHelp" xml:space="preserve"><value>Codex’ten Claude’a yalnızca yeni turlar eklenirken Codex Desktop açık kalabilir. İlk eşleştirmede veya Codex’e yazarken kapatın. Codex veritabanına yazılırken ayda bir yedek alınır.</value></data>
+  <data name="CodexLoginRequired" xml:space="preserve"><value>Codex oturumu gerekli. Codex hesabınıza giriş yapıp Yenile’ye basın.</value></data>
+  <data name="CodexOnly" xml:space="preserve"><value>Sadece Codex</value></data>
+  <data name="CodexPluginsHint" xml:space="preserve"><value>Değişiklikler {0} dosyasına kaydedilir. Yeni ayarlar Codex yeniden açıldığında geçerli olur.</value></data>
+  <data name="CodexRunError" xml:space="preserve"><value>Codex CLI çalıştırılamadı ({0}). {1}</value></data>
+  <data name="CodexStartError" xml:space="preserve"><value>Codex CLI başlatılamadı.</value></data>
+  <data name="CodexThreads" xml:space="preserve"><value>Codex oturumu</value></data>
+  <data name="CodexTimeout" xml:space="preserve"><value>codex delete zaman aşımına uğradı.</value></data>
+  <data name="CodexWarning" xml:space="preserve"><value>Seçili aktarımlar Codex kayıtlarını değiştirecek. Uygulamadan önce Codex Desktop'ı kapatın.</value></data>
+  <data name="Comparing" xml:space="preserve"><value>İki taraftaki sohbetler karşılaştırılıyor…</value></data>
+  <data name="Confirm" xml:space="preserve"><value>Onayla</value></data>
+  <data name="ConfirmClearCache" xml:space="preserve"><value>Seçili klasörlerin içi silinecek. Klasörlerin kendisi kalır.</value></data>
+  <data name="ConfirmDelete" xml:space="preserve"><value>Seçili sohbetler silinecek. Geri alınamaz.</value></data>
+  <data name="ConfirmDeleteCount" xml:space="preserve"><value>Silinecek sohbet sayısı {n}. Geri alınamaz.</value></data>
+  <data name="ConfirmDeleteFiltered" xml:space="preserve"><value>Filtreye uyan tüm sohbetler kalıcı olarak silinecek.</value></data>
+  <data name="ConfirmDeleteProject" xml:space="preserve"><value>Bu projedeki tüm sohbetler kalıcı olarak silinecek. Klasör ve memory/ gibi sohbet dışı içerikler korunacak.</value></data>
+  <data name="ConfirmKeep" xml:space="preserve"><value>{0} kopyası korunacak. {1} kopyası yedeklenip silinecek ve sonraki eşitlemede {0} üzerinden yeniden oluşturulacak.</value></data>
+  <data name="ConfirmSync" xml:space="preserve"><value>Eşitleme uygulanacak.</value></data>
+  <data name="ConfirmTitle" xml:space="preserve"><value>Onay</value></data>
+  <data name="ConfirmUnlink" xml:space="preserve"><value>Eşleşme kaldırılacak. İki sohbet de korunacak ve bağımsız devam edecek.</value></data>
+  <data name="ConflictIntro" xml:space="preserve"><value>Bu sohbetler iki tarafta da değişti. Siz karar verene kadar dosyalara yazılmaz.</value></data>
+  <data name="Conflicts" xml:space="preserve"><value>Çakışma</value></data>
+  <data name="Credit" xml:space="preserve"><value>Kredi</value></data>
+  <data name="CurrentSession" xml:space="preserve"><value>Geçerli oturum</value></data>
+  <data name="Days" xml:space="preserve"><value>{0} günlük</value></data>
+  <data name="DaysHours" xml:space="preserve"><value>{0} gün {1} sa</value></data>
+  <data name="DaysUnit" xml:space="preserve"><value>gün</value></data>
+  <data name="DeleteErrors" xml:space="preserve"><value>Hata sayısı {0}. {1}</value></data>
+  <data name="DeleteMatching" xml:space="preserve"><value>Filtreye uyanları sil</value></data>
+  <data name="DeletePeers" xml:space="preserve"><value>Eşi olanları karşı taraftan da sil</value></data>
+  <data name="DeletePeersCount" xml:space="preserve"><value>Eşi olan {p} sohbeti karşı taraftan da sil</value></data>
+  <data name="DeleteProjectChats" xml:space="preserve"><value>Projedeki tüm sohbetleri sil</value></data>
+  <data name="DeleteSelected" xml:space="preserve"><value>Seçilenleri sil</value></data>
+  <data name="DeletedChats" xml:space="preserve"><value>Silinen sohbet sayısı {0}</value></data>
+  <data name="DeletedPeers" xml:space="preserve"><value>Karşı taraftan silinen {0}</value></data>
+  <data name="DesktopUsage" xml:space="preserve"><value>Yalnızca Desktop kullanıyorsanız Ayarlar → Kullanım bölümüne de bakabilirsiniz.</value></data>
+  <data name="Direction" xml:space="preserve"><value>Yön</value></data>
+  <data name="DirectionHint" xml:space="preserve"><value>İki yön de açıkken yeni turlar, ilerleyen taraftan diğerine eklenir.</value></data>
+  <data name="Disabled" xml:space="preserve"><value>Kapalı</value></data>
+  <data name="EmptyValue" xml:space="preserve"><value>(boş)</value></data>
+  <data name="Enabled" xml:space="preserve"><value>Açık</value></data>
+  <data name="Error" xml:space="preserve"><value>Hata</value></data>
+  <data name="Exit" xml:space="preserve"><value>Çıkış</value></data>
+  <data name="ExtraLimit" xml:space="preserve"><value>Ek limit</value></data>
+  <data name="ExtraUsage" xml:space="preserve"><value>Ek kullanım</value></data>
+  <data name="FailedActions" xml:space="preserve"><value>Başarısız işlem {0}</value></data>
+  <data name="FastForward" xml:space="preserve"><value>İLERİ SAR</value></data>
+  <data name="FastForwardHelp" xml:space="preserve"><value>Yalnızca yeni turlar eklenir. İki tarafta da farklı değişiklikler varsa işlem durur ve kararınız beklenir.</value></data>
+  <data name="FastForwards" xml:space="preserve"><value>İleri sarma</value></data>
+  <data name="FileUnit" xml:space="preserve"><value>dosya</value></data>
+  <data name="Files" xml:space="preserve"><value>dosya</value></data>
+  <data name="FilterRequired" xml:space="preserve"><value>En az bir filtre gerekli</value></data>
+  <data name="FolderRequired" xml:space="preserve"><value>Klasör seçilmedi</value></data>
+  <data name="FullTransfer" xml:space="preserve"><value>Tam (devam ettirilebilir)</value></data>
+  <data name="Hours" xml:space="preserve"><value>{0} saatlik</value></data>
+  <data name="HoursMinutes" xml:space="preserve"><value>{0} sa {1} dk</value></data>
+  <data name="InProgress" xml:space="preserve"><value>Devam ediyor</value></data>
+  <data name="InSync" xml:space="preserve"><value>Güncel</value></data>
+  <data name="InitialTransfers" xml:space="preserve"><value>İlk aktarım</value></data>
+  <data name="InvalidFolder" xml:space="preserve"><value>Bu klasöre izin verilmiyor ({0}).</value></data>
+  <data name="InvalidListenUrl" xml:space="preserve"><value>LISTEN_URL için http://localhost:5098 gibi yerel bir adres girin.</value></data>
+  <data name="InvalidLogin" xml:space="preserve"><value>Oturum bilgisi geçersiz.</value></data>
+  <data name="InvalidPlugin" xml:space="preserve"><value>Geçersiz eklenti anahtarı.</value></data>
+  <data name="InvalidProject" xml:space="preserve"><value>Geçersiz proje adı.</value></data>
+  <data name="InvalidResolution" xml:space="preserve"><value>Geçersiz çakışma kararı.</value></data>
+  <data name="InvalidUuid" xml:space="preserve"><value>Geçersiz oturum kimliği.</value></data>
+  <data name="Keep" xml:space="preserve"><value>{0} kalsın</value></data>
+  <data name="KeptSide" xml:space="preserve"><value>{0} korundu. Sonraki eşitlemede {1} kopyası yeniden oluşturulacak.</value></data>
+  <data name="Language" xml:space="preserve"><value>Dil</value></data>
+  <data name="LargerThan" xml:space="preserve"><value>şundan büyük</value></data>
+  <data name="LastMessage" xml:space="preserve"><value>Son mesaj</value></data>
+  <data name="LaunchHint" xml:space="preserve"><value>Paneli açmak için CliTools kısayolunu kullanın.</value></data>
+  <data name="Limit" xml:space="preserve"><value>Limit</value></data>
+  <data name="LimitReached" xml:space="preserve"><value>LİMİT DOLDU</value></data>
+  <data name="LimitsUnavailable" xml:space="preserve"><value>Limit alınamadı</value></data>
+  <data name="Line" xml:space="preserve"><value>satır</value></data>
+  <data name="Lines" xml:space="preserve"><value>satır</value></data>
+  <data name="ListError" xml:space="preserve"><value>Liste alınamadı</value></data>
+  <data name="LoadError" xml:space="preserve"><value>Yüklenemedi</value></data>
+  <data name="Loading" xml:space="preserve"><value>Yükleniyor…</value></data>
+  <data name="MessageProgress" xml:space="preserve"><value>{0} / {1} mesaj</value></data>
+  <data name="Minutes" xml:space="preserve"><value>{0} dk</value></data>
+  <data name="MissingClaude" xml:space="preserve"><value>Claude oturum dizini bulunamadı ({0}).</value></data>
+  <data name="MissingDatabase" xml:space="preserve"><value>Codex durum veritabanı bulunamadı ({0}).</value></data>
+  <data name="MissingFile" xml:space="preserve"><value>dosya yok</value></data>
+  <data name="MissingRollout" xml:space="preserve"><value>Oturum dosyası bulunamadı ({0}).</value></data>
+  <data name="MissingWinner" xml:space="preserve"><value>Seçilen tarafın dosyası bulunamadı.</value></data>
+  <data name="MonthlyCredit" xml:space="preserve"><value>Aylık kredi</value></data>
+  <data name="NameRepairs" xml:space="preserve"><value>Ad onarımı</value></data>
+  <data name="NamesRestored" xml:space="preserve"><value>Onarılan ad {0}</value></data>
+  <data name="New" xml:space="preserve"><value>YENİ</value></data>
+  <data name="NewHelp" xml:space="preserve"><value>Eksik kopya ilk kez oluşturulur.</value></data>
+  <data name="NoCache" xml:space="preserve"><value>Önbellek klasörü yok</value></data>
+  <data name="NoChatsToDelete" xml:space="preserve"><value>Silinecek sohbet yok.</value></data>
+  <data name="NoCodexConfig" xml:space="preserve"><value>~/.codex/config.toml yok</value></data>
+  <data name="NoContent" xml:space="preserve"><value>İçerik yok</value></data>
+  <data name="NoMatchingProjects" xml:space="preserve"><value>Aramaya uyan proje yok</value></data>
+  <data name="NoMatchingSessions" xml:space="preserve"><value>Aramaya uyan oturum yok</value></data>
+  <data name="NoPlugins" xml:space="preserve"><value>Eklenti bulunamadı</value></data>
+  <data name="NoProjects" xml:space="preserve"><value>Proje yok</value></data>
+  <data name="NoSessions" xml:space="preserve"><value>Oturum yok</value></data>
+  <data name="NoTemplate" xml:space="preserve"><value>session_meta şablonu bulunamadı. Önce Codex'te bir oturum başlatın.</value></data>
+  <data name="NoTransfersSelected" xml:space="preserve"><value>Hiçbir aktarım seçilmedi.</value></data>
+  <data name="NonChatHint" xml:space="preserve"><value>Kullanıcı sorusu ve asistan yanıtı içermeyen kayıtlar çoğunlukla alt ajan oturumlarıdır.</value></data>
+  <data name="NonChats" xml:space="preserve"><value>Sohbet dışı</value></data>
+  <data name="OlderThan" xml:space="preserve"><value>şundan eski</value></data>
+  <data name="OneDirection" xml:space="preserve"><value>Yalnızca {0}</value></data>
+  <data name="OpenDashboard" xml:space="preserve"><value>Paneli aç</value></data>
+  <data name="PairNotFound" xml:space="preserve"><value>Eşleşme bulunamadı ({0}).</value></data>
+  <data name="PairSummary" xml:space="preserve"><value>Eşleşme sayısı {0} · Claude sürümü {1}</value></data>
+  <data name="Pairs" xml:space="preserve"><value>Eşleşme</value></data>
+  <data name="PeerDeleteError" xml:space="preserve"><value>{0} tarafındaki eş silinemedi. {1}</value></data>
+  <data name="PeerNote" xml:space="preserve"><value>Eşi olan sohbetler bir sonraki eşitlemede karşı taraftan geri gelir.</value></data>
+  <data name="PeerWarning" xml:space="preserve"><value>Seçimdeki {p} sohbetin karşı tarafta eşi var. Yalnızca buradan silerseniz sonraki eşitlemede geri gelirler.</value></data>
+  <data name="PendingConflicts" xml:space="preserve"><value>Karar bekleyen çakışma sayısı {0}</value></data>
+  <data name="PercentUsed" xml:space="preserve"><value>%{0:0.#} kullanıldı</value></data>
+  <data name="PickProject" xml:space="preserve"><value>Sol panelden bir proje seç</value></data>
+  <data name="PickSession" xml:space="preserve"><value>Bir oturum seç</value></data>
+  <data name="Plugins" xml:space="preserve"><value>Eklentiler</value></data>
+  <data name="Preview" xml:space="preserve"><value>Önizleme</value></data>
+  <data name="PreviewError" xml:space="preserve"><value>Önizleme alınamadı.</value></data>
+  <data name="PreviewLimit" xml:space="preserve"><value>{0} aktarımdan yalnızca ilk {1} tanesi görünüyor ve seçilebiliyor. Kalanları görmek için seçimi uygulayıp önizlemeyi yenileyin.</value></data>
+  <data name="Projects" xml:space="preserve"><value>Projeler</value></data>
+  <data name="ReasoningHelp" xml:space="preserve"><value>İmzalı veya şifreli düşünme blokları aktarılmaz.</value></data>
+  <data name="Reconcile" xml:space="preserve"><value>Tabloyu diskle uzlaştır</value></data>
+  <data name="ReconcileHelp" xml:space="preserve"><value>Panel dışında silinen kopyaları kaldırıldı olarak işaretler ve iki kopyası da silinen satırları tablodan çıkarır. Sohbet dosyaları değişmez.</value></data>
+  <data name="ReconcileHint" xml:space="preserve"><value>Panel dışında silinen sohbetlerin sonraki eşitlemede geri gelmesini önler.</value></data>
+  <data name="ReconcilePrompt" xml:space="preserve"><value>Tablo diskle karşılaştırılacak. Panel dışında silinenler kaldırıldı olarak işaretlenecek. İki kopyası da silinmiş satırlar düşürülecek. Sohbet dosyaları değişmeyecek.</value></data>
+  <data name="Reconciled" xml:space="preserve"><value>Kaldırıldı işaretlenen {0} · Silinen satır {1} · Kalan {2}</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Yenile</value></data>
+  <data name="RefreshPreview" xml:space="preserve"><value>Önizlemeyi yenile</value></data>
+  <data name="Removed" xml:space="preserve"><value>Kaldırılmış</value></data>
+  <data name="Reopen" xml:space="preserve"><value>Paneli CliTools kısayolundan yeniden açın.</value></data>
+  <data name="RepairName" xml:space="preserve"><value>AD ONARIMI</value></data>
+  <data name="ResetsIn" xml:space="preserve"><value>{0} sonra sıfırlanır ({1})</value></data>
+  <data name="Resolution" xml:space="preserve"><value>Karar</value></data>
+  <data name="RestoreHelp" xml:space="preserve"><value>Daha önce silinen veya geçişte kaldırıldı işareti alan kopyalar normalde atlanır. Bu seçeneği işaretlerseniz yeniden oluşturulurlar.</value></data>
+  <data name="RestoreHint" xml:space="preserve"><value>Normalde atlanan kaldırılmış kopyaları karşı taraftan yeniden oluşturur.</value></data>
+  <data name="RestoreRemoved" xml:space="preserve"><value>Kaldırılanları geri getir</value></data>
+  <data name="RunningHint" xml:space="preserve"><value>Son tur henüz tamamlanmadı.</value></data>
+  <data name="SaveLanguageError" xml:space="preserve"><value>Dil tercihi kaydedilemedi.</value></data>
+  <data name="Search" xml:space="preserve"><value>Ara</value></data>
+  <data name="SearchError" xml:space="preserve"><value>Arama yapılamadı</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>proje veya oturum ara</value></data>
+  <data name="Select" xml:space="preserve"><value>Seç</value></data>
+  <data name="SelectAll" xml:space="preserve"><value>Tümünü seç</value></data>
+  <data name="Selected" xml:space="preserve"><value>seçili</value></data>
+  <data name="Selection" xml:space="preserve"><value>Seçim</value></data>
+  <data name="SelectionHelp" xml:space="preserve"><value>Başlıktaki kutu tüm satırları seçer. Shift ile bir aralık seçebilirsiniz. Yalnızca işaretli satırlar uygulanır.</value></data>
+  <data name="Session" xml:space="preserve"><value>oturum</value></data>
+  <data name="Sessions" xml:space="preserve"><value>Oturumlar</value></data>
+  <data name="SessionsUnit" xml:space="preserve"><value>oturum</value></data>
+  <data name="Shared" xml:space="preserve"><value>Ortak</value></data>
+  <data name="ShortTransfer" xml:space="preserve"><value>Kısa (yalnızca okuma)</value></data>
+  <data name="SignInClaude" xml:space="preserve"><value>Claude ile oturum aç</value></data>
+  <data name="SignInHint" xml:space="preserve"><value>Claude Code, giriş sayfasını tarayıcınızda açar. Girişten sonra limitler yenilenir.</value></data>
+  <data name="SkipOutside" xml:space="preserve"><value>{0} hedef dizinin dışında olduğu için atlandı.</value></data>
+  <data name="SkipUnmarked" xml:space="preserve"><value>{0} aktarım işareti taşımadığı için atlandı.</value></data>
+  <data name="Skipped" xml:space="preserve"><value>Atlanan {0}</value></data>
+  <data name="StartWithWindows" xml:space="preserve"><value>Windows açılışında başlat</value></data>
+  <data name="StartupFailed" xml:space="preserve"><value>CliTools başlatılamadı</value></data>
+  <data name="StartupSettingError" xml:space="preserve"><value>Windows başlangıç ayarı değiştirilemedi.</value></data>
+  <data name="Status" xml:space="preserve"><value>Durum</value></data>
+  <data name="Subagents" xml:space="preserve"><value>Alt ajanlar</value></data>
+  <data name="Sync" xml:space="preserve"><value>Eşitleme</value></data>
+  <data name="SyncBlocked" xml:space="preserve"><value>Eşitleme yapılamıyor</value></data>
+  <data name="SyncBusy" xml:space="preserve"><value>Eşitleme durumu meşgul.</value></data>
+  <data name="SyncChats" xml:space="preserve"><value>Sohbet eşitleme</value></data>
+  <data name="SyncOverview" xml:space="preserve"><value>Yeni turlar karşı tarafa eklenir. İki kopya farklı şekilde devam etmişse karar vermeniz istenir.</value></data>
+  <data name="SyncResults" xml:space="preserve"><value>İlk aktarım {0} · İleri sarma {1}</value></data>
+  <data name="SyncRunning" xml:space="preserve"><value>Başka bir eşitleme sürüyor. Birazdan tekrar deneyin.</value></data>
+  <data name="SystemRole" xml:space="preserve"><value>Sistem</value></data>
+  <data name="Title" xml:space="preserve"><value>Başlık</value></data>
+  <data name="Tool" xml:space="preserve"><value>araç</value></data>
+  <data name="ToolError" xml:space="preserve"><value>HATA</value></data>
+  <data name="ToolResult" xml:space="preserve"><value>SONUÇ</value></data>
+  <data name="Transfer" xml:space="preserve"><value>Aktarım</value></data>
+  <data name="TransferHint" xml:space="preserve"><value>Tam aktarım, araç çağrılarını ve sonuçlarını korur. Kısa aktarım yalnızca çağrıların özetini kaydeder ve daha az yer kaplar.</value></data>
+  <data name="TransfersDeleted" xml:space="preserve"><value>Silinen aktarım sayısı {0}</value></data>
+  <data name="Turns" xml:space="preserve"><value>Turlar</value></data>
+  <data name="UnknownAgent" xml:space="preserve"><value>Bilinmeyen istemci ({0}).</value></data>
+  <data name="UnknownError" xml:space="preserve"><value>Bilinmeyen hata</value></data>
+  <data name="Unlink" xml:space="preserve"><value>Ayır</value></data>
+  <data name="Unlinked" xml:space="preserve"><value>Eşleşme kaldırıldı. İki sohbet bağımsız devam ediyor.</value></data>
+  <data name="UnsafePath" xml:space="preserve"><value>Yol, izin verilen dizinin dışında.</value></data>
+  <data name="UpToDate" xml:space="preserve"><value>Aktarılacak bir şey yok, iki taraf da güncel.</value></data>
+  <data name="UpdateError" xml:space="preserve"><value>Güncelleme başlatılamadı. CliTools'u yeniden açın.</value></data>
+  <data name="UpdateReady" xml:space="preserve"><value>{0} sürümü çıkışta kurulacak.</value></data>
+  <data name="UpgradeHint" xml:space="preserve"><value>Eski sürümlerin eksik ayrıntılarla aktardığı kopyalar yedeklenip tam olarak yeniden oluşturulur.</value></data>
+  <data name="Upgrades" xml:space="preserve"><value>Yükseltilecek</value></data>
+  <data name="Usage" xml:space="preserve"><value>Kullanım</value></data>
+  <data name="UsageDenied" xml:space="preserve"><value>Sağlayıcı bu hesapla limit sorgusuna izin vermedi.</value></data>
+  <data name="UsageHttpError" xml:space="preserve"><value>Limit sorgusu başarısız oldu (HTTP {0}).</value></data>
+  <data name="UsageIntro" xml:space="preserve"><value>Her sağlayıcıya yalnızca kendi oturum bilgisiyle bağlanılır.</value></data>
+  <data name="UsageRefreshHint" xml:space="preserve"><value>Sekme her açıldığında ve Yenile'ye basıldığında güncel kullanım çekilir.</value></data>
+  <data name="UsageUnavailable" xml:space="preserve"><value>Sağlayıcıya ulaşılamadı. Tekrar deneyin.</value></data>
+  <data name="UsageUnknown" xml:space="preserve"><value>Yanıt biçimi tanınmadığı için limitler gösterilemiyor.</value></data>
+  <data name="UsageUnreadable" xml:space="preserve"><value>Oturum veya kullanım bilgisi okunamadı.</value></data>
+  <data name="User" xml:space="preserve"><value>Kullanıcı</value></data>
+  <data name="ViewClaudeUsage" xml:space="preserve"><value>Claude’da kullanımı görüntüle</value></data>
+  <data name="Warning" xml:space="preserve"><value>Uyarı</value></data>
+  <data name="Weekly" xml:space="preserve"><value>Haftalık</value></data>
+  <data name="WeeklyAll" xml:space="preserve"><value>Haftalık · tümü</value></data>
+  <data name="WeeklyModel" xml:space="preserve"><value>Haftalık · {0}</value></data>
+  <data name="Weeks" xml:space="preserve"><value>{0} haftalık</value></data>
+</root>

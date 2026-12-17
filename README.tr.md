@@ -4,7 +4,7 @@
 
 CliTools, **Claude Code** ve **Codex** sohbetlerini Windows bilgisayarınızda yönetir.
 Sohbetleri arayabilir, önizleyebilir ve iki araç arasında aktarabilirsiniz.
-Panel Türkçedir.
+Panel ve sistem tepsisi Türkçe ve İngilizceyi destekler.
 
 [Windows x64 kurulumunu indir](https://github.com/Norethion/cli-tools/releases/latest) · [MIT lisansı](LICENSE)
 
@@ -51,6 +51,16 @@ Eşitleme ve silme gerçek dosyaları değiştirir.
 Önemli verilerinizi önceden yedekleyin.
 Eski Windows hizmeti kendiliğinden kaldırılmaz.
 Aynı verilerde iki kopyayla eşzamanlı işlem yapmayın.
+
+### Arayüz dili
+
+Panelin sağ üstündeki **TR** veya **EN** seçeneğiyle açık sekmeyi ve arama filtresini koruyarak dil değiştirebilirsiniz.
+Tepsi simgesine sağ tıklayıp **Dil** menüsünü de kullanabilirsiniz.
+Dili tepsiden değiştirdiyseniz açık paneli yenileyin.
+İlk açılışta Windows dili Türkçeyse Türkçe, diğer dillerde İngilizce seçilir.
+İki menü de tercihi `%LOCALAPPDATA%\CliTools\config\language` dosyasında veya belirlediğiniz `CONFIG_DIR` klasöründe saklar.
+Dil seçimi arayüz metinlerini, tarihleri ve sayıları etkiler.
+Sohbet içerikleri, eklenti açıklamaları ve eşitleme verileri korunur.
 
 ### Kaynak koddan çalıştırma
 
@@ -340,6 +350,7 @@ Test kapsamı
 
 | Alan | Ne sabitleniyor |
 |---|---|
+| Yerelleştirme | Türkçe ve İngilizce metin anahtarları ve değişkenleri, beş sekme, tepsi tercihi, tarih ve sayı biçimleri, oturum korumalı dil değişimi |
 | Yol / isim | cwd kodlama, `\\?\` uzun-yol öneki, path traversal reddi |
 | Proje adı | dosya sonundan cwd okuma, klasörle çelişen yolu reddetme, sürücü harfi |
 | Sıralama | iki tarafta aynı göreli sıra, harf büyüklüğü duyarsız eşleşme |

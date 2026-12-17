@@ -1,6 +1,7 @@
 using System.Text;
 using CliTools.Core.Sync;
 using static CliTools.Web.Endpoints.Html;
+using CliTools.Core.Localization;
 
 namespace CliTools.Web.Endpoints;
 
@@ -15,14 +16,13 @@ public static partial class DashboardEndpoints
     private static string RenderSyncShell(Query query)
     {
         var sb = new StringBuilder();
-        sb.Append(PanelHeader("05", "Sohbet eşitleme",
-            "İki yönlü eşitleme. Bir taraf ilerlediyse yeni turlar diğerine eklenir; ikisi de ayrıştıysa çakışma bildirilir."));
+        sb.Append(PanelHeader("05", Ui.SyncChats, Ui.SyncOverview));
 
         // Render counters in the preview to reuse its scan of both clients.
         sb.Append(SyncForm(query));
         // Double dollar signs allow JavaScript braces while reserving double braces for interpolation.
         sb.Append($$"""
-            <div id="syncPreview" class="loading">Karşılaştırılıyor, iki taraftaki dosyalar taranıyor</div>
+            <div id="syncPreview" class="loading">{{E(Ui.Comparing)}}</div>
             <script>
             // Scripts inserted through outerHTML do not execute. Bind the shared row selection handler after
             // inserting the preview.
@@ -33,10 +33,10 @@ public static partial class DashboardEndpoints
                 initRowSelection();
               })
               .catch(function (e) {
-                document.getElementById("syncPreview").textContent = "Önizleme alınamadı: " + e;
+                document.getElementById("syncPreview").textContent = {{Js(Ui.PreviewError)}};
                 // Disable Apply until the table arrives. Otherwise a missing selection would process every row.
                 var btn = document.querySelector("[data-select-apply]");
-                if (btn) { btn.disabled = true; btn.textContent = "Uygula (önizleme yok)"; }
+                if (btn) { btn.disabled = true; btn.textContent = {{Js(Ui.ApplyUnavailable)}}; }
               });
             </script>
             """);
@@ -52,7 +52,7 @@ public static partial class DashboardEndpoints
         return "/dashboard/sync/preview" + (parts.Count > 0 ? "?" + string.Join("&", parts) : "");
     }
 
-    private static string Js(string value) => System.Text.Json.JsonSerializer.Serialize(value);
+
 
     /// <summary>Always run the preview without writing.</summary>
     private static string RenderSyncPreview(SyncService sync, Query query)
@@ -70,29 +70,29 @@ public static partial class DashboardEndpoints
 
         if (report.Blocker is not null)
         {
-            return sb.Append("<div class=\"usage-error\"><div class=\"ttl\">Eşitleme yapılamıyor</div>")
+            return sb.Append($"<div class=\"usage-error\"><div class=\"ttl\">{Ui.SyncBlocked}</div>")
                 .Append(E(report.Blocker)).Append("</div></div>").ToString();
         }
 
         sb.Append("<div class=\"sync-tiles\">")
-          .Append(Tile(report.ClaudeSessions, "Claude oturumu", "accent"))
-          .Append(Tile(report.CodexThreads, "Codex thread", "teal"))
-          .Append(Tile(report.LivePairs, "Eşleşme", "gold"))
-          .Append(Tile(report.ClaudeOnly, "Sadece Claude", ""))
-          .Append(Tile(report.CodexOnly, "Sadece Codex", ""))
-          .Append(Tile(report.Counts.Conflicts, "Çakışma", report.Counts.Conflicts > 0 ? "danger" : ""))
+          .Append(Tile(report.ClaudeSessions, Ui.ClaudeSessions, "accent"))
+          .Append(Tile(report.CodexThreads, Ui.CodexThreads, "teal"))
+          .Append(Tile(report.LivePairs, Ui.Pairs, "gold"))
+          .Append(Tile(report.ClaudeOnly, Ui.ClaudeOnly, ""))
+          .Append(Tile(report.CodexOnly, Ui.CodexOnly, ""))
+          .Append(Tile(report.Counts.Conflicts, Ui.Conflicts, report.Counts.Conflicts > 0 ? "danger" : ""))
           .Append("</div>");
         sb.Append(CountsLine(report));
 
         foreach (var error in report.Errors)
-            sb.Append($"<div class=\"usage-error\"><div class=\"ttl\">Uyarı</div>{E(error)}</div>");
+            sb.Append($"<div class=\"usage-error\"><div class=\"ttl\">{Ui.Warning}</div>{E(error)}</div>");
 
         if (report.Conflicts.Count > 0) sb.Append(ConflictTable(report.Conflicts));
 
         if (report.Items.Count == 0)
         {
             if (report.Conflicts.Count == 0)
-                sb.Append(Empty("Aktarılacak bir şey yok, iki taraf da güncel."));
+                sb.Append(Empty(Ui.UpToDate));
             return sb.Append("</div>").ToString();
         }
 
@@ -103,9 +103,9 @@ public static partial class DashboardEndpoints
           .Append("<col style=\"width:38px\"><col style=\"width:150px\"><col style=\"width:74px\">")
           .Append("<col style=\"width:96px\"><col style=\"width:96px\"><col style=\"width:86px\"><col><col style=\"width:140px\">")
           .Append("</colgroup><thead><tr>")
-          .Append("<th class=\"cbx\"><input type=\"checkbox\" data-select-all checked title=\"Tümünü seç\"></th>")
-          .Append("<th>Yön</th><th>Durum</th><th>Claude</th>")
-          .Append("<th>Codex</th><th>Tur</th><th>Başlık</th><th>Son mesaj</th></tr></thead><tbody>");
+          .Append($"<th class=\"cbx\"><input type=\"checkbox\" data-select-all checked title=\"{E(Ui.SelectAll)}\"></th>")
+          .Append($"<th>{Ui.Direction}</th><th>{Ui.Status}</th><th>Claude</th>")
+          .Append($"<th>Codex</th><th>{Ui.Turns}</th><th>{Ui.Title}</th><th>{Ui.LastMessage}</th></tr></thead><tbody>");
 
         foreach (var item in report.Items.Take(PreviewRowLimit))
         {
@@ -113,9 +113,9 @@ public static partial class DashboardEndpoints
             var isNew = item.Verdict == MergeVerdict.Create;
             var action = item.Verdict switch
             {
-                MergeVerdict.Create => "YENİ",
-                MergeVerdict.RestoreCodexName or MergeVerdict.RestoreClaudeName => "AD ONARIMI",
-                _ => "İLERİ SAR",
+                MergeVerdict.Create => Ui.New,
+                MergeVerdict.RestoreCodexName or MergeVerdict.RestoreClaudeName => Ui.RepairName,
+                _ => Ui.FastForward,
             };
             // The first copy to Claude also writes the pairing ID to the Codex source file.
             var codexWrite = toCodex || isNew ? " data-codex-write" : "";
@@ -139,9 +139,7 @@ public static partial class DashboardEndpoints
         if (report.Items.Count > PreviewRowLimit)
         {
             // Hidden rows have no checkboxes. Explain the limit so users know which rows can be processed.
-            sb.Append($"<p class=\"note\">Toplam {report.Items.Count} aktarım planlandı, tabloda ")
-              .Append($"ilk {PreviewRowLimit} tanesi gösteriliyor. Yalnızca gösterilenler seçilebilir ")
-              .Append("ve işlenir; kalanlar için bunları uygulayıp önizlemeyi yenile.</p>");
+            sb.Append($"<p class=\"note\">{E(string.Format(Ui.PreviewLimit, report.Items.Count, PreviewRowLimit))}</p>");
         }
 
         return sb.Append("</div>").ToString();
@@ -151,20 +149,19 @@ public static partial class DashboardEndpoints
     {
         var sb = new StringBuilder();
         sb.Append("<div class=\"usage-error\"><div class=\"ttl\">")
-          .Append($"{conflicts.Count} çakışma, karar bekliyor</div>")
+          .Append(E(string.Format(Ui.PendingConflicts, conflicts.Count))).Append("</div>")
           .Append("<p style=\"font-size:12px;color:var(--muted);margin:0 0 12px\">")
-          .Append("Bu sohbetlere iki tarafta da devam edilmiş. Sen karar verene kadar ")
-          .Append("hiçbir şey yazılmıyor.</p>");
+          .Append(E(Ui.ConflictIntro)).Append("</p>");
 
         sb.Append("<div class=\"table-wrap\"><table class=\"sync\"><colgroup>")
           .Append("<col><col style=\"width:150px\"><col style=\"width:330px\">")
-          .Append("</colgroup><thead><tr><th>Başlık</th><th>Turlar</th><th>Karar</th></tr></thead><tbody>");
+          .Append($"</colgroup><thead><tr><th>{Ui.Title}</th><th>{Ui.Turns}</th><th>{Ui.Resolution}</th></tr></thead><tbody>");
 
         foreach (var item in conflicts)
         {
             sb.Append("<tr>")
               .Append($"<td>{E(Trim(item.Label, 70))}<br><span class=\"note\">{SyncDate(item)}</span></td>")
-              .Append($"<td>ortak {item.CommonTurns} · Claude {item.ClaudeTurns} · Codex {item.CodexTurns}</td>")
+              .Append($"<td>{Ui.Shared} {item.CommonTurns} · Claude {item.ClaudeTurns} · Codex {item.CodexTurns}</td>")
               .Append("<td>").Append(ResolveButtons(item.ConversationId)).Append("</td></tr>");
         }
         return sb.Append("</tbody></table></div></div>").ToString();
@@ -184,15 +181,9 @@ public static partial class DashboardEndpoints
             </form>
             """;
 
-        return Form("claude", "Claude kalsın", "danger",
-                   "Claude tarafı korunacak; Codex tarafındaki dosya yedeklenip silinecek ve " +
-                   "bir sonraki eşitlemede Claude'dan yeniden üretilecek.")
-             + Form("codex", "Codex kalsın", "danger",
-                   "Codex tarafı korunacak; Claude tarafındaki dosya yedeklenip silinecek ve " +
-                   "bir sonraki eşitlemede Codex'ten yeniden üretilecek.")
-             + Form("fork", "Ayır", "",
-                   "Eşleşme koparılacak. İki sohbet de olduğu gibi kalır ama bundan sonra " +
-                   "birbirinden bağımsız ilerler.");
+        return Form("claude", string.Format(Ui.Keep, "Claude"), "danger", string.Format(Ui.ConfirmKeep, "Claude", "Codex"))
+             + Form("codex", string.Format(Ui.Keep, "Codex"), "danger", string.Format(Ui.ConfirmKeep, "Codex", "Claude"))
+             + Form("fork", Ui.Unlink, "", Ui.ConfirmUnlink);
     }
 
     private static string SyncForm(Query query)
@@ -205,67 +196,50 @@ public static partial class DashboardEndpoints
             <div class="toolbar">
               <form method="get" action="/dashboard">
                 <input type="hidden" name="tab" value="sync">
-                <label title="İki yön de açık olduğunda hangi taraf ilerlediyse yeni turlar diğerine eklenir.">
-                  Yön
+                <label title="{E(Ui.DirectionHint)}">
+                  {Ui.Direction}
                   <select name="only">
-                    <option value="both"{Sel(direction, "both")}>iki yön</option>
-                    <option value="c2x"{Sel(direction, "c2x")}>yalnız Claude → Codex</option>
-                    <option value="x2c"{Sel(direction, "x2c")}>yalnız Codex → Claude</option>
+                    <option value="both"{Sel(direction, "both")}>{Ui.BothDirections}</option>
+                    <option value="c2x"{Sel(direction, "c2x")}>{string.Format(Ui.OneDirection, "Claude → Codex")}</option>
+                    <option value="x2c"{Sel(direction, "x2c")}>{string.Format(Ui.OneDirection, "Codex → Claude")}</option>
                   </select>
                 </label>
-                <label title="Tam: tool çağrısı ve sonucu yapısal olarak taşınır, aktarılan oturum devam ettirilebilir. Kısa: tool çağrıları tek satır özete iner, sonuçlar taşınmaz; okumak için yeterli, çok daha küçük.">
-                  Aktarım
+                <label title="{E(Ui.TransferHint)}">
+                  {Ui.Transfer}
                   <select name="width">
-                    <option value="full"{Sel(width, "full")}>tam (devam ettirilebilir)</option>
-                    <option value="short"{Sel(width, "short")}>kısa (yalnız okunur)</option>
+                    <option value="full"{Sel(width, "full")}>{Ui.FullTransfer}</option>
+                    <option value="short"{Sel(width, "short")}>{Ui.ShortTransfer}</option>
                   </select>
                 </label>
-                <label title="Eşleşme tablosunda 'kaldırıldı' işaretli kayıtlar eşitlemede atlanır. Bu kutu işareti yok sayar ve karşı taraftaki kopyayı yeniden üretir.">
+                <label title="{E(Ui.RestoreHint)}">
                   <input type="checkbox" name="force" value="1"{(query.Flag("force") ? " checked" : "")}>
-                  kaldırılmışları da yaz</label>
-                <button type="submit">Önizlemeyi yenile</button>
+                  {Ui.RestoreRemoved}</label>
+                <button type="submit">{Ui.RefreshPreview}</button>
               </form>
 
               <form id="syncApply" method="post" action="/dashboard/sync/apply"
-                    data-confirm="Eşitleme uygulanacak."
-                    data-select-confirm="{E("{n} aktarım uygulanacak.")}"
-                    data-select-codex-note="Seçili aktarımlar Codex kayıtlarını değiştirecek; uygulamadan önce Codex Desktop'ı kapat.">
+                    data-confirm="{Ui.ConfirmSync}"
+                    data-select-confirm="{E(Ui.ApplyCount)}"
+                    data-select-codex-note="{E(Ui.CodexWarning)}">
                 <input type="hidden" name="only" value="{E(direction)}">
                 <input type="hidden" name="width" value="{E(width)}">
                 <input type="hidden" name="force" value="{(query.Flag("force") ? "1" : "")}">
-                <button class="primary" type="submit" data-select-apply>Uygula</button>
+                <button class="primary" type="submit" data-select-apply>{Ui.Apply}</button>
               </form>
 
               <form class="toolbar-end" method="post" action="/dashboard/sync/reconcile"
-                    data-confirm="{E("Eşleşme tablosu diskle karşılaştırılacak: panel dışında silinmiş taraflar "
-                        + "\"kaldırıldı\" işaretlenecek, iki tarafı da gitmiş kayıtlar düşürülecek. "
-                        + "Hiçbir sohbet dosyasına dokunulmaz.")}">
-                <button type="submit" title="Panel dışında sildiğin sohbetler eşleşme tablosunda duruyor ve eşitleme onları karşı taraftan geri üretiyor. Bu düğme onları kaldırıldı diye işaretler.">
-                  Tabloyu diskle uzlaştır</button>
+                    data-confirm="{E(Ui.ReconcilePrompt)}">
+                <button type="submit" title="{E(Ui.ReconcileHint)}">{Ui.Reconcile}</button>
               </form>
             </div>
             <p class="note">
-              <b>YENİ</b>: karşı tarafta hiç yok, ilk kez aktarılacak.
-              <b>İLERİ SAR</b>: bir taraf ilerlemiş, yalnızca yeni turlar diğerine <i>eklenir</i>,
-              dosya baştan yazılmaz, karşı tarafta yapılmış iş silinmez.
-              İkisi de ortak noktadan sonra ayrıştıysa hiçbir şey yazılmaz, çakışma olarak sorulur.
-              <br><b>Seçim</b>: tabloda her satırın kutusu var, başlıktaki kutu hepsini seçer,
-              shift ile aralık seçilir. Uygula yalnızca seçili satırları işler ve kaç tanesini
-              işleyeceğini üstünde yazar.
-              <br><b>kaldırılmışları da yaz</b>: eşleşme tablosunda "kaldırıldı" işaretli kayıtlar var;
-              bunlar daha önce silinmiş ya da eski sürümden göç ederken işaretlenmiş kopyalar ve
-              eşitleme onları bir daha yazmıyor. Kutu işaretliyse o işaret yok sayılır, kopyalar
-              yeniden üretilir. Sayaçtaki <i>kaldırılmış</i> rakamı kaç kaydın bu durumda olduğunu söyler.
-              <br><b>Tabloyu diskle uzlaştır</b>: panel dışında (dosyayı elle silerek) kaldırdığın
-              sohbetler eşleşme tablosunda kayıtlı kalır ve eşitleme eksik tarafı yeniden üretir,
-              yani sildiğin sohbet geri gelir. Bu düğme öyle kayıtları "kaldırıldı" işaretler ve
-              iki tarafı da gitmiş satırları düşürür. Sohbet dosyalarına dokunmaz.
-              <br><b>Codex → Claude ileri sarma</b> yalnızca Claude'a yazar; Codex Desktop açık kalabilir.
-              Codex'e yazan aktarımlarda veya ilk eşleşme oluşturulurken Codex Desktop'ı kapat.
-              Yedek, Codex veritabanına yazılacaksa ayda bir alınır:
-              <code>state_N.sqlite.bak-&lt;ts&gt;</code>.
-              Düşünme/reasoning blokları taşınmaz: içerikleri imzalı veya şifreli olduğu için
-              karşı tarafa aktarılamıyor.
+              <b>{Ui.New}</b> {E(Ui.NewHelp)}
+              <b>{Ui.FastForward}</b> {E(Ui.FastForwardHelp)}
+              <br><b>{Ui.Selection}</b> {E(Ui.SelectionHelp)}
+              <br><b>{Ui.RestoreRemoved}</b> {E(Ui.RestoreHelp)}
+              <br><b>{Ui.Reconcile}</b> {E(Ui.ReconcileHelp)}
+              <br>{E(Ui.CodexHelp)} <code>state_N.sqlite.bak-&lt;ts&gt;</code>.
+              {E(Ui.ReasoningHelp)}
             </p>
             """;
     }
@@ -273,21 +247,14 @@ public static partial class DashboardEndpoints
     private static string CountsLine(SyncReport report)
         => $"""
             <p class="note">
-              <b>{report.Counts.Created}</b> ilk aktarım · <b>{report.Counts.Forwarded}</b> ileri sarma ·
-              {(report.Counts.NamesRestored > 0 ? $"{report.Counts.NamesRestored} ad onarımı · " : "")}
-              {report.Counts.InSync} güncel ·
-              {(report.Counts.Upgraded > 0
-                  ? Hint($"{report.Counts.Upgraded} yükseltilecek",
-                      "Eski sürümün ürettiği aynalar. Kayıplı yazıldıkları için kaynağıyla eşleşmiyorlar; yedeklenip tam sadakatle yeniden üretilecekler. Kullanıcı çakışması değil.") + " ·"
-                  : "")}
-              <span style="color:var(--danger)">{report.Counts.Conflicts} çakışma</span> ·
-              {Hint($"{report.Counts.Skipped} sohbet değil",
-                  "Kullanıcı sorusu ve asistan cevabı çifti içermeyen kayıtlar; çoğu Codex'in kendi listesinde de göstermediği alt-ajan thread'leri.")}
-              {(report.Counts.Removed > 0
-                  ? "· " + Hint($"{report.Counts.Removed} kaldırılmış",
-                      "Kaldırıldı işaretli kayıtlar; eşitleme bunları atlıyor. Yeniden üretmek için 'kaldırılmışları da yaz' kutusunu işaretle.")
-                  : "")}
-              <br>Eşleşme tablosu: {report.Pairs} kayıt · Claude sürümü {E(report.ClaudeVersion)}
+              {Ui.InitialTransfers} <b>{report.Counts.Created}</b> · {Ui.FastForwards} <b>{report.Counts.Forwarded}</b> ·
+              {(report.Counts.NamesRestored > 0 ? $"{Ui.NameRepairs} {report.Counts.NamesRestored} · " : "")}
+              {Ui.InSync} {report.Counts.InSync} ·
+              {(report.Counts.Upgraded > 0 ? Hint($"{Ui.Upgrades} {report.Counts.Upgraded}", Ui.UpgradeHint) + " ·" : "")}
+              <span style="color:var(--danger)">{Ui.Conflicts} {report.Counts.Conflicts}</span> ·
+              {Hint($"{Ui.NonChats} {report.Counts.Skipped}", Ui.NonChatHint)}
+              {(report.Counts.Removed > 0 ? "· " + Hint($"{Ui.Removed} {report.Counts.Removed}", Ui.RestoreHint) : "")}
+              <br>{E(string.Format(Ui.PairSummary, report.Pairs, report.ClaudeVersion))}
               {(report.Items.Count > 0
                   ? "<br><span data-select-count class=\"selcount\"></span>"
                   : "")}

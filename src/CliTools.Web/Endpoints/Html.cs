@@ -1,17 +1,18 @@
 using System.Text;
+using CliTools.Core.Localization;
 
 namespace CliTools.Web.Endpoints;
 
 /// <summary>Shared dashboard shell with inline styles and scripts and no external resources.</summary>
 public static class Html
 {
-    public static readonly (string Key, string Number, string Label)[] Tabs =
+    public static (string Key, string Number, string Label)[] Tabs =>
     [
-        ("chats", "01", "SOHBETLER"),
-        ("usage", "02", "KULLANIM"),
-        ("plugins", "03", "PLUGINLER"),
-        ("cache", "04", "CACHE"),
-        ("sync", "05", "ESITLEME"),
+        ("chats", "01", Ui.Chats),
+        ("usage", "02", Ui.Usage),
+        ("plugins", "03", Ui.Plugins),
+        ("cache", "04", Ui.Cache),
+        ("sync", "05", Ui.Sync),
     ];
 
     public static string E(string? value) => value is null
@@ -19,10 +20,10 @@ public static class Html
         : value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;")
             .Replace("\"", "&quot;").Replace("'", "&#39;");
 
-    public static string Page(string tab, string? message, string? messageKind, string body)
+    public static string Page(string tab, string? message, string? messageKind, string body, QueryString filters)
     {
         var sb = new StringBuilder();
-        sb.Append("<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\">");
+        sb.Append($"<!doctype html><html lang=\"{LanguagePreference.Code}\"><head><meta charset=\"utf-8\">");
         sb.Append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">");
         sb.Append("<title>CliTools</title>");
         sb.Append($"<link rel=\"icon\" type=\"{Favicon.ContentType}\" href=\"/favicon.svg\">");
@@ -35,7 +36,7 @@ public static class Html
         {
             var active = key == tab ? " active" : "";
             sb.Append($"<a class=\"tab{active}\" href=\"/dashboard?tab={key}\">")
-              .Append($"<span class=\"num\">{number}</span>{label}</a>");
+              .Append($"<span class=\"num\">{number}</span>{E(label)}</a>");
         }
         sb.Append("</nav><div class=\"topright\">");
         if (!string.IsNullOrEmpty(message))
@@ -43,7 +44,12 @@ public static class Html
             var kind = messageKind == "err" ? "err" : "ok";
             sb.Append($"<span class=\"toast {kind}\">{E(message)}</span>");
         }
-        sb.Append("</div></header>");
+        sb.Append($"""
+            <form class="language" method="post" action="/dashboard/language{E(filters.Value)}" aria-label="{E(Ui.Language)}">
+              <button name="language" value="tr" lang="tr" title="Türkçe" aria-label="Türkçe" aria-pressed="{(LanguagePreference.Code == "tr" ? "true" : "false")}">TR</button>
+              <button name="language" value="en" lang="en" title="English" aria-label="English" aria-pressed="{(LanguagePreference.Code == "en" ? "true" : "false")}">EN</button>
+            </form></div></header>
+            """);
 
         // Let only the chat columns scroll while the other tabs use normal document flow.
         var fill = tab == "chats" ? " fill" : "";
@@ -57,17 +63,17 @@ public static class Html
     }
 
     /// <summary>Use an in-page dialog for forms with data-confirm so confirmation text can be formatted.</summary>
-    private const string ConfirmModal = """
+    private static string ConfirmModal => $$"""
         <div class="modal-bg hidden" id="confirmModal">
           <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
-            <h3 id="confirmTitle">Onay</h3>
+            <h3 id="confirmTitle">{{E(Ui.ConfirmTitle)}}</h3>
             <div class="body" id="confirmBody"></div>
             <label class="modal-opt hidden" id="confirmOptWrap">
               <input type="checkbox" id="confirmOpt"><span id="confirmOptText"></span>
             </label>
             <div class="actions">
-              <button type="button" id="confirmCancel">Vazgeç</button>
-              <button type="button" class="danger" id="confirmOk">Onayla</button>
+              <button type="button" id="confirmCancel">{{E(Ui.Cancel)}}</button>
+              <button type="button" class="danger" id="confirmOk">{{E(Ui.Confirm)}}</button>
             </div>
           </div>
         </div>
@@ -182,7 +188,7 @@ public static class Html
               all.checked = n === boxes.length;
               all.indeterminate = n > 0 && n < boxes.length;
             }
-            if (info) info.textContent = n + " / " + boxes.length + " seçili";
+            if (info) info.textContent = n + " / " + boxes.length + " " + {{Js(Ui.Selected)}};
             if (btn) {
               btn.disabled = n === 0;
               btn.textContent = (n === 0 || n === boxes.length) ? label : label + " (" + n + ")";
@@ -232,7 +238,7 @@ public static class Html
             if (!entries[0].isIntersecting) return;
             io.disconnect();
             var url = el.getAttribute("data-more");
-            el.textContent = "yükleniyor…";
+            el.textContent = {{Js(Ui.Loading)}};
             fetch(url)
               .then(function (r) { return r.text(); })
               .then(function (html) {
@@ -240,7 +246,7 @@ public static class Html
                 // Observe the new page's own sentinel.
                 initMoreLoader();
               })
-              .catch(function (e) { el.textContent = "yüklenemedi: " + e; });
+              .catch(function (e) { el.textContent = {{Js(Ui.LoadError)}}; });
           }, { root: el.closest("[data-keep-scroll]"), rootMargin: "100px" });
 
           io.observe(el);
@@ -251,6 +257,8 @@ public static class Html
         initMoreLoader();
         </script>
         """;
+
+    internal static string Js(string value) => System.Text.Json.JsonSerializer.Serialize(value);
 
     public static string PanelHeader(string number, string title, string? lede = null)
         => $"""
@@ -272,18 +280,18 @@ public static class Html
 
     public static string FormatKb(long kb) => kb < 1024
         ? $"{kb} KB"
-        : $"{(kb / 1024.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} MB";
+        : $"{(kb / 1024.0).ToString("0.0", System.Globalization.CultureInfo.CurrentUICulture)} MB";
 
     public static string FormatTokens(long value) => value switch
     {
         < 1000 => value.ToString(),
-        < 1_000_000 => (value / 1000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "k",
-        _ => (value / 1_000_000.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "M",
+        < 1_000_000 => (value / 1000.0).ToString("0.0", System.Globalization.CultureInfo.CurrentUICulture) + "k",
+        _ => (value / 1_000_000.0).ToString("0.0", System.Globalization.CultureInfo.CurrentUICulture) + "M",
     };
 
     public static string FormatDate(DateTimeOffset? value) => value is null
         ? "-"
-        : value.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+        : value.Value.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentUICulture);
 
     public static string RelativeReset(DateTimeOffset? resetsAt)
     {
@@ -291,11 +299,12 @@ public static class Html
         var minutes = (int)Math.Max(0, (resetsAt.Value - DateTimeOffset.UtcNow).TotalMinutes);
         var hours = minutes / 60;
         var local = resetsAt.Value.ToLocalTime();
-        var at = local.Date == DateTime.Today ? local.ToString("HH:mm") : local.ToString("dd.MM HH:mm");
-        var left = minutes < 60 ? $"{minutes} dk"
-            : hours < 24 ? $"{hours} sa {minutes % 60} dk"
-            : $"{hours / 24} gün {hours % 24} sa";
-        return $"Sıfırlanma: {left} sonra ({at})";
+        var culture = System.Globalization.CultureInfo.CurrentUICulture;
+        var at = local.ToString(local.Date == DateTime.Today ? "t" : "g", culture);
+        var left = minutes < 60 ? string.Format(Ui.Minutes, minutes)
+            : hours < 24 ? string.Format(Ui.HoursMinutes, hours, minutes % 60)
+            : string.Format(Ui.DaysHours, hours / 24, hours % 24);
+        return string.Format(Ui.ResetsIn, left, at);
     }
 
     private const string Style = """
@@ -369,6 +378,16 @@ public static class Html
         background:var(--accent)}
       .topright{display:flex;gap:12px;align-items:center;justify-content:flex-end;
         font-family:var(--mono);font-size:11px}
+      .language{display:inline-flex;flex:none;gap:2px;padding:2px;border:1px solid var(--border-2);border-radius:6px}
+      .language button{padding:5px 8px;border:0;font:600 11px var(--mono);letter-spacing:.06em;color:var(--muted)}
+      .language button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+      .language button:hover,.language button:focus-visible{color:var(--text);outline:1px solid var(--accent)}
+      @media(max-width:1050px){
+        .topbar{grid-template-columns:1fr auto;gap:10px;padding:10px 16px}
+        .tabnav{grid-row:2;grid-column:1/-1;justify-content:flex-start;overflow-x:auto;gap:18px}
+        .tab{white-space:nowrap}
+        .tab.active::after{bottom:0}
+      }
       .toast{padding:4px 10px;border-radius:3px;font-size:11px;border:1px solid transparent}
       .toast.ok{color:var(--ok);border-color:#2a3a25}
       .toast.err{color:var(--danger);border-color:#4a2520}

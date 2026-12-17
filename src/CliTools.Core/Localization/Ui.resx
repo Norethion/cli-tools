@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="AllMessages" xml:space="preserve"><value>Total messages {0}</value></data>
+  <data name="AlreadyReconciled" xml:space="preserve"><value>The table matches the files on disk. Entries: {0}.</value></data>
+  <data name="Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="ApplyCount" xml:space="preserve"><value>Apply selected transfers? Selected: {n}.</value></data>
+  <data name="ApplyUnavailable" xml:space="preserve"><value>Apply (preview unavailable)</value></data>
+  <data name="Assistant" xml:space="preserve"><value>Assistant</value></data>
+  <data name="BothDirections" xml:space="preserve"><value>Both directions</value></data>
+  <data name="BrowserError" xml:space="preserve"><value>Set a default browser and reopen the dashboard.</value></data>
+  <data name="Cache" xml:space="preserve"><value>Cache</value></data>
+  <data name="CacheFolders" xml:space="preserve"><value>Cache folders</value></data>
+  <data name="CacheHint" xml:space="preserve"><value>Clear the contents of the temporary folders listed below.</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Chats" xml:space="preserve"><value>Chats</value></data>
+  <data name="ClaudeLoginError" xml:space="preserve"><value>Claude sign-in did not finish. Sign in through VS Code and select Refresh.</value></data>
+  <data name="ClaudeLoginRequired" xml:space="preserve"><value>Sign in to Claude Code. You can use the VS Code extension under the same Windows account and select Refresh.</value></data>
+  <data name="ClaudeOnly" xml:space="preserve"><value>Claude only</value></data>
+  <data name="ClaudePluginsHint" xml:space="preserve"><value>Changes are saved to {0}.</value></data>
+  <data name="ClaudeSessions" xml:space="preserve"><value>Claude sessions</value></data>
+  <data name="ClearSearch" xml:space="preserve"><value>Clear search</value></data>
+  <data name="ClearSelected" xml:space="preserve"><value>Clear selected</value></data>
+  <data name="CodexDeleteError" xml:space="preserve"><value>Could not delete the Codex session. {0}</value></data>
+  <data name="CodexHelp" xml:space="preserve"><value>Codex Desktop can stay open when appending turns to Claude. Close it before creating pairs or writing to Codex. Writes to the Codex database trigger a monthly backup.</value></data>
+  <data name="CodexLoginRequired" xml:space="preserve"><value>Sign in to Codex and select Refresh.</value></data>
+  <data name="CodexOnly" xml:space="preserve"><value>Codex only</value></data>
+  <data name="CodexPluginsHint" xml:space="preserve"><value>Changes are saved to {0} and take effect the next time you start Codex.</value></data>
+  <data name="CodexRunError" xml:space="preserve"><value>Could not run the Codex CLI ({0}). {1}</value></data>
+  <data name="CodexStartError" xml:space="preserve"><value>Could not start the Codex CLI.</value></data>
+  <data name="CodexThreads" xml:space="preserve"><value>Codex threads</value></data>
+  <data name="CodexTimeout" xml:space="preserve"><value>The codex delete command timed out.</value></data>
+  <data name="CodexWarning" xml:space="preserve"><value>These transfers will change Codex records. Close Codex Desktop before applying them.</value></data>
+  <data name="Comparing" xml:space="preserve"><value>Comparing conversations on both sides…</value></data>
+  <data name="Confirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="ConfirmClearCache" xml:space="preserve"><value>Clear the contents of the selected folders? The folders will be kept.</value></data>
+  <data name="ConfirmDelete" xml:space="preserve"><value>Delete the selected chats? This cannot be undone.</value></data>
+  <data name="ConfirmDeleteCount" xml:space="preserve"><value>Chats to delete: {n}. This cannot be undone.</value></data>
+  <data name="ConfirmDeleteFiltered" xml:space="preserve"><value>Permanently delete all chats matching the filter?</value></data>
+  <data name="ConfirmDeleteProject" xml:space="preserve"><value>Permanently delete all chats in this project? The folder and other data such as memory/ will be kept.</value></data>
+  <data name="ConfirmKeep" xml:space="preserve"><value>Keep the {0} copy? The {1} copy will be backed up and deleted. The next sync will recreate it from {0}.</value></data>
+  <data name="ConfirmSync" xml:space="preserve"><value>Apply sync?</value></data>
+  <data name="ConfirmTitle" xml:space="preserve"><value>Confirmation</value></data>
+  <data name="ConfirmUnlink" xml:space="preserve"><value>Unlink these chats? Both copies will stay intact and continue independently.</value></data>
+  <data name="ConflictIntro" xml:space="preserve"><value>These chats changed on both sides. No files will be changed until you choose a resolution.</value></data>
+  <data name="Conflicts" xml:space="preserve"><value>Conflicts</value></data>
+  <data name="Credit" xml:space="preserve"><value>Credit</value></data>
+  <data name="CurrentSession" xml:space="preserve"><value>Current session</value></data>
+  <data name="Days" xml:space="preserve"><value>{0}-day window</value></data>
+  <data name="DaysHours" xml:space="preserve"><value>{0} d {1} hr</value></data>
+  <data name="DaysUnit" xml:space="preserve"><value>days</value></data>
+  <data name="DeleteErrors" xml:space="preserve"><value>Errors: {0}. {1}</value></data>
+  <data name="DeleteMatching" xml:space="preserve"><value>Delete matching chats</value></data>
+  <data name="DeletePeers" xml:space="preserve"><value>Also delete paired copies</value></data>
+  <data name="DeletePeersCount" xml:space="preserve"><value>Also delete the paired copies ({p})</value></data>
+  <data name="DeleteProjectChats" xml:space="preserve"><value>Delete all project chats</value></data>
+  <data name="DeleteSelected" xml:space="preserve"><value>Delete selected</value></data>
+  <data name="DeletedChats" xml:space="preserve"><value>Chats deleted: {0}</value></data>
+  <data name="DeletedPeers" xml:space="preserve"><value>Paired copies deleted: {0}</value></data>
+  <data name="DesktopUsage" xml:space="preserve"><value>If you only use Claude Desktop, open Settings → Usage there.</value></data>
+  <data name="Direction" xml:space="preserve"><value>Direction</value></data>
+  <data name="DirectionHint" xml:space="preserve"><value>With both directions enabled, new turns are appended to the other copy.</value></data>
+  <data name="Disabled" xml:space="preserve"><value>Off</value></data>
+  <data name="EmptyValue" xml:space="preserve"><value>(empty)</value></data>
+  <data name="Enabled" xml:space="preserve"><value>On</value></data>
+  <data name="Error" xml:space="preserve"><value>Error</value></data>
+  <data name="Exit" xml:space="preserve"><value>Exit</value></data>
+  <data name="ExtraLimit" xml:space="preserve"><value>Additional limit</value></data>
+  <data name="ExtraUsage" xml:space="preserve"><value>Extra usage</value></data>
+  <data name="FailedActions" xml:space="preserve"><value>Failed actions: {0}</value></data>
+  <data name="FastForward" xml:space="preserve"><value>FAST-FORWARD</value></data>
+  <data name="FastForwardHelp" xml:space="preserve"><value>Append only new turns. If the histories diverge, sync pauses for your decision.</value></data>
+  <data name="FastForwards" xml:space="preserve"><value>Fast-forwards</value></data>
+  <data name="FileUnit" xml:space="preserve"><value>file</value></data>
+  <data name="Files" xml:space="preserve"><value>files</value></data>
+  <data name="FilterRequired" xml:space="preserve"><value>Choose at least one filter.</value></data>
+  <data name="FolderRequired" xml:space="preserve"><value>Select a folder.</value></data>
+  <data name="FullTransfer" xml:space="preserve"><value>Full (resumable)</value></data>
+  <data name="Hours" xml:space="preserve"><value>{0}-hour window</value></data>
+  <data name="HoursMinutes" xml:space="preserve"><value>{0} hr {1} min</value></data>
+  <data name="InProgress" xml:space="preserve"><value>In progress</value></data>
+  <data name="InSync" xml:space="preserve"><value>In sync</value></data>
+  <data name="InitialTransfers" xml:space="preserve"><value>New transfers</value></data>
+  <data name="InvalidFolder" xml:space="preserve"><value>This folder is not allowed ({0}).</value></data>
+  <data name="InvalidListenUrl" xml:space="preserve"><value>Use a local LISTEN_URL such as http://localhost:5098.</value></data>
+  <data name="InvalidLogin" xml:space="preserve"><value>Invalid sign-in details.</value></data>
+  <data name="InvalidPlugin" xml:space="preserve"><value>Invalid plugin key.</value></data>
+  <data name="InvalidProject" xml:space="preserve"><value>Invalid project name.</value></data>
+  <data name="InvalidResolution" xml:space="preserve"><value>Invalid conflict resolution.</value></data>
+  <data name="InvalidUuid" xml:space="preserve"><value>Invalid session ID.</value></data>
+  <data name="Keep" xml:space="preserve"><value>Keep {0}</value></data>
+  <data name="KeptSide" xml:space="preserve"><value>Kept {0}. The next sync will rebuild the {1} copy.</value></data>
+  <data name="Language" xml:space="preserve"><value>Language</value></data>
+  <data name="LargerThan" xml:space="preserve"><value>Larger than</value></data>
+  <data name="LastMessage" xml:space="preserve"><value>Last message</value></data>
+  <data name="LaunchHint" xml:space="preserve"><value>Use the CliTools shortcut to open the dashboard.</value></data>
+  <data name="Limit" xml:space="preserve"><value>Limit</value></data>
+  <data name="LimitReached" xml:space="preserve"><value>LIMIT REACHED</value></data>
+  <data name="LimitsUnavailable" xml:space="preserve"><value>Limits unavailable</value></data>
+  <data name="Line" xml:space="preserve"><value>line</value></data>
+  <data name="Lines" xml:space="preserve"><value>lines</value></data>
+  <data name="ListError" xml:space="preserve"><value>Could not load the list</value></data>
+  <data name="LoadError" xml:space="preserve"><value>Could not load messages</value></data>
+  <data name="Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="MessageProgress" xml:space="preserve"><value>{0} of {1} messages</value></data>
+  <data name="Minutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="MissingClaude" xml:space="preserve"><value>Claude session directory not found ({0}).</value></data>
+  <data name="MissingDatabase" xml:space="preserve"><value>Codex state database not found ({0}).</value></data>
+  <data name="MissingFile" xml:space="preserve"><value>file missing</value></data>
+  <data name="MissingRollout" xml:space="preserve"><value>Session file not found ({0}).</value></data>
+  <data name="MissingWinner" xml:space="preserve"><value>The file for the selected side is missing.</value></data>
+  <data name="MonthlyCredit" xml:space="preserve"><value>Monthly credit</value></data>
+  <data name="NameRepairs" xml:space="preserve"><value>Name repairs</value></data>
+  <data name="NamesRestored" xml:space="preserve"><value>Names restored: {0}</value></data>
+  <data name="New" xml:space="preserve"><value>NEW</value></data>
+  <data name="NewHelp" xml:space="preserve"><value>Create a copy on the other side for the first time.</value></data>
+  <data name="NoCache" xml:space="preserve"><value>No cache folders</value></data>
+  <data name="NoChatsToDelete" xml:space="preserve"><value>No chats to delete.</value></data>
+  <data name="NoCodexConfig" xml:space="preserve"><value>Could not find ~/.codex/config.toml</value></data>
+  <data name="NoContent" xml:space="preserve"><value>No content</value></data>
+  <data name="NoMatchingProjects" xml:space="preserve"><value>No matching projects</value></data>
+  <data name="NoMatchingSessions" xml:space="preserve"><value>No matching sessions</value></data>
+  <data name="NoPlugins" xml:space="preserve"><value>No plugins found</value></data>
+  <data name="NoProjects" xml:space="preserve"><value>No projects</value></data>
+  <data name="NoSessions" xml:space="preserve"><value>No sessions</value></data>
+  <data name="NoTemplate" xml:space="preserve"><value>No session_meta template was found. Start a session in Codex first.</value></data>
+  <data name="NoTransfersSelected" xml:space="preserve"><value>No transfers selected.</value></data>
+  <data name="NonChatHint" xml:space="preserve"><value>Records without a user and assistant exchange are mostly subagent sessions.</value></data>
+  <data name="NonChats" xml:space="preserve"><value>Non-chat records</value></data>
+  <data name="OlderThan" xml:space="preserve"><value>Older than</value></data>
+  <data name="OneDirection" xml:space="preserve"><value>{0} only</value></data>
+  <data name="OpenDashboard" xml:space="preserve"><value>Open dashboard</value></data>
+  <data name="PairNotFound" xml:space="preserve"><value>Pair not found ({0}).</value></data>
+  <data name="PairSummary" xml:space="preserve"><value>Pairs: {0} · Claude version {1}</value></data>
+  <data name="Pairs" xml:space="preserve"><value>Pairs</value></data>
+  <data name="PeerDeleteError" xml:space="preserve"><value>Could not delete the paired chat in {0}. {1}</value></data>
+  <data name="PeerNote" xml:space="preserve"><value>The next sync will restore chats that still have a paired copy.</value></data>
+  <data name="PeerWarning" xml:space="preserve"><value>Paired chats: {p}. If you delete only this copy, the next sync will restore them.</value></data>
+  <data name="PendingConflicts" xml:space="preserve"><value>Conflicts awaiting a decision: {0}</value></data>
+  <data name="PercentUsed" xml:space="preserve"><value>{0:0.#}% used</value></data>
+  <data name="PickProject" xml:space="preserve"><value>Select a project on the left</value></data>
+  <data name="PickSession" xml:space="preserve"><value>Select a session</value></data>
+  <data name="Plugins" xml:space="preserve"><value>Plugins</value></data>
+  <data name="Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="PreviewError" xml:space="preserve"><value>Could not load the preview.</value></data>
+  <data name="PreviewLimit" xml:space="preserve"><value>Only the first {1} of {0} transfers are visible and selectable. Apply your selection and refresh the preview to see the rest.</value></data>
+  <data name="Projects" xml:space="preserve"><value>Projects</value></data>
+  <data name="ReasoningHelp" xml:space="preserve"><value>Signed or encrypted reasoning blocks are excluded.</value></data>
+  <data name="Reconcile" xml:space="preserve"><value>Reconcile with disk</value></data>
+  <data name="ReconcileHelp" xml:space="preserve"><value>Mark externally deleted copies as removed and drop pairs missing both files. This leaves the chat files unchanged.</value></data>
+  <data name="ReconcileHint" xml:space="preserve"><value>Prevent sync from restoring chats deleted outside the dashboard.</value></data>
+  <data name="ReconcilePrompt" xml:space="preserve"><value>Compare the table with files on disk? Externally deleted copies will be marked as removed. Rows missing both files will be dropped. Chat files will stay unchanged.</value></data>
+  <data name="Reconciled" xml:space="preserve"><value>Marked as removed: {0} · Dropped: {1} · Remaining: {2}</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="RefreshPreview" xml:space="preserve"><value>Refresh preview</value></data>
+  <data name="Removed" xml:space="preserve"><value>Removed</value></data>
+  <data name="Reopen" xml:space="preserve"><value>Reopen the dashboard from the CliTools shortcut.</value></data>
+  <data name="RepairName" xml:space="preserve"><value>REPAIR NAME</value></data>
+  <data name="ResetsIn" xml:space="preserve"><value>Resets in {0} ({1})</value></data>
+  <data name="Resolution" xml:space="preserve"><value>Resolution</value></data>
+  <data name="RestoreHelp" xml:space="preserve"><value>Sync skips copies removed earlier or marked as removed during migration. Select this option to recreate them.</value></data>
+  <data name="RestoreHint" xml:space="preserve"><value>Recreate previously removed copies that sync would normally skip.</value></data>
+  <data name="RestoreRemoved" xml:space="preserve"><value>Restore removed copies</value></data>
+  <data name="RunningHint" xml:space="preserve"><value>The last turn has started but has no completion record.</value></data>
+  <data name="SaveLanguageError" xml:space="preserve"><value>Could not save the language preference.</value></data>
+  <data name="Search" xml:space="preserve"><value>Search</value></data>
+  <data name="SearchError" xml:space="preserve"><value>Search failed</value></data>
+  <data name="SearchPlaceholder" xml:space="preserve"><value>Search projects or sessions</value></data>
+  <data name="Select" xml:space="preserve"><value>Select</value></data>
+  <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="Selected" xml:space="preserve"><value>selected</value></data>
+  <data name="Selection" xml:space="preserve"><value>Selection</value></data>
+  <data name="SelectionHelp" xml:space="preserve"><value>Select all rows with the header checkbox or Shift-click to select a range. Only checked rows are applied.</value></data>
+  <data name="Session" xml:space="preserve"><value>session</value></data>
+  <data name="Sessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="SessionsUnit" xml:space="preserve"><value>sessions</value></data>
+  <data name="Shared" xml:space="preserve"><value>Shared</value></data>
+  <data name="ShortTransfer" xml:space="preserve"><value>Compact (read only)</value></data>
+  <data name="SignInClaude" xml:space="preserve"><value>Sign in with Claude</value></data>
+  <data name="SignInHint" xml:space="preserve"><value>Claude Code opens sign-in in your browser. Usage limits refresh after you sign in.</value></data>
+  <data name="SkipOutside" xml:space="preserve"><value>Skipped {0} because it is outside the target directory.</value></data>
+  <data name="SkipUnmarked" xml:space="preserve"><value>Skipped {0} because it has no transfer marker.</value></data>
+  <data name="Skipped" xml:space="preserve"><value>Skipped: {0}</value></data>
+  <data name="StartWithWindows" xml:space="preserve"><value>Start with Windows</value></data>
+  <data name="StartupFailed" xml:space="preserve"><value>CliTools could not start</value></data>
+  <data name="StartupSettingError" xml:space="preserve"><value>Could not change the Windows startup setting.</value></data>
+  <data name="Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Subagents" xml:space="preserve"><value>Subagents</value></data>
+  <data name="Sync" xml:space="preserve"><value>Sync</value></data>
+  <data name="SyncBlocked" xml:space="preserve"><value>Cannot sync</value></data>
+  <data name="SyncBusy" xml:space="preserve"><value>Sync state is busy.</value></data>
+  <data name="SyncChats" xml:space="preserve"><value>Sync chats</value></data>
+  <data name="SyncOverview" xml:space="preserve"><value>Sync appends new turns to the other copy. If both copies have changed independently, you choose how to resolve the conflict.</value></data>
+  <data name="SyncResults" xml:space="preserve"><value>New transfers: {0} · Fast-forwards: {1}</value></data>
+  <data name="SyncRunning" xml:space="preserve"><value>Another sync is in progress. Try again shortly.</value></data>
+  <data name="SystemRole" xml:space="preserve"><value>System</value></data>
+  <data name="Title" xml:space="preserve"><value>Title</value></data>
+  <data name="Tool" xml:space="preserve"><value>tool</value></data>
+  <data name="ToolError" xml:space="preserve"><value>ERROR</value></data>
+  <data name="ToolResult" xml:space="preserve"><value>RESULT</value></data>
+  <data name="Transfer" xml:space="preserve"><value>Transfer</value></data>
+  <data name="TransferHint" xml:space="preserve"><value>Full transfers preserve tool calls and results. Compact transfers keep only call summaries and use less space.</value></data>
+  <data name="TransfersDeleted" xml:space="preserve"><value>Transfers deleted: {0}</value></data>
+  <data name="Turns" xml:space="preserve"><value>Turns</value></data>
+  <data name="UnknownAgent" xml:space="preserve"><value>Unknown client ({0}).</value></data>
+  <data name="UnknownError" xml:space="preserve"><value>Unknown error</value></data>
+  <data name="Unlink" xml:space="preserve"><value>Unlink</value></data>
+  <data name="Unlinked" xml:space="preserve"><value>Pair removed. The two conversations are now independent.</value></data>
+  <data name="UnsafePath" xml:space="preserve"><value>The path is outside the allowed directory.</value></data>
+  <data name="UpToDate" xml:space="preserve"><value>Both sides are up to date. Nothing to transfer.</value></data>
+  <data name="UpdateError" xml:space="preserve"><value>Could not start the update. Reopen CliTools.</value></data>
+  <data name="UpdateReady" xml:space="preserve"><value>Version {0} will be installed when you exit.</value></data>
+  <data name="UpgradeHint" xml:space="preserve"><value>Copies made by older versions may be missing details. They will be backed up and rebuilt in full.</value></data>
+  <data name="Upgrades" xml:space="preserve"><value>Upgrades</value></data>
+  <data name="Usage" xml:space="preserve"><value>Usage</value></data>
+  <data name="UsageDenied" xml:space="preserve"><value>The provider denied access to usage limits for this account.</value></data>
+  <data name="UsageHttpError" xml:space="preserve"><value>Usage request failed (HTTP {0}).</value></data>
+  <data name="UsageIntro" xml:space="preserve"><value>Each provider receives only its own sign-in details.</value></data>
+  <data name="UsageRefreshHint" xml:space="preserve"><value>Usage updates when you open this tab or select Refresh.</value></data>
+  <data name="UsageUnavailable" xml:space="preserve"><value>Cannot reach the provider. Try again.</value></data>
+  <data name="UsageUnknown" xml:space="preserve"><value>Cannot display limits because the response format was not recognized.</value></data>
+  <data name="UsageUnreadable" xml:space="preserve"><value>Could not read sign-in or usage data.</value></data>
+  <data name="User" xml:space="preserve"><value>User</value></data>
+  <data name="ViewClaudeUsage" xml:space="preserve"><value>View usage in Claude</value></data>
+  <data name="Warning" xml:space="preserve"><value>Warning</value></data>
+  <data name="Weekly" xml:space="preserve"><value>Weekly</value></data>
+  <data name="WeeklyAll" xml:space="preserve"><value>Weekly · all models</value></data>
+  <data name="WeeklyModel" xml:space="preserve"><value>Weekly · {0}</value></data>
+  <data name="Weeks" xml:space="preserve"><value>{0}-week window</value></data>
+</root>

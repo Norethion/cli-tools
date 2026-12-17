@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using CliTools.Core.Config;
 using CliTools.Core.Util;
+using CliTools.Core.Localization;
 
 namespace CliTools.Core.Maintenance;
 
@@ -72,7 +73,7 @@ public sealed partial class PluginService(AppConfig config)
     public void Toggle(string pluginKey, bool enabled)
     {
         if (!PluginKeyRegex().IsMatch(pluginKey ?? ""))
-            throw new UnauthorizedAccessException("gecersiz plugin anahtari");
+            throw new UnauthorizedAccessException(Ui.InvalidPlugin);
         // Verify that the plugin is installed before changing settings.
         if (!List().Any(p => p.Key == pluginKey))
             throw new FileNotFoundException(pluginKey);

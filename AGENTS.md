@@ -10,7 +10,11 @@ If the port is busy, the tray app tries the next local port until one is availab
 There is no client-side framework and no database of its own: every screen is built from files the two CLIs write, plus one sync-state JSON.
 
 Write code comments, developer documentation, build output, commits, PRs and release notes in English.
-Keep the dashboard and tray text in Turkish.
+The dashboard and system tray support English and Turkish.
+Put UI strings in `src/CliTools.Core/Localization/Ui.resx` (English fallback) and `Ui.tr.resx` (Turkish) under the same key with matching placeholders.
+Use the generated `Ui` properties, escape HTML with `Html.E` and serialize JavaScript strings with `Html.Js`.
+Use `LanguagePreference` for user settings and scope display formats to the UI culture.
+Keep API fields, stored identifiers, sync data and user content independent of display language.
 Keep `CLAUDE.md` and `AGENTS.md` byte-for-byte identical and in English.
 `README.md` is the English project page and `README.tr.md` is the Turkish translation.
 Keep both versions in sync.

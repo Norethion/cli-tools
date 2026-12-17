@@ -1,3 +1,5 @@
+using CliTools.Core.Localization;
+
 namespace CliTools.Core.Config;
 
 public static class ConfigLoader
@@ -49,7 +51,7 @@ public static class ConfigLoader
         if (!Uri.TryCreate(value, UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttp ||
             url.Host is not ("localhost" or "127.0.0.1" or "[::1]") || url.Port < 1 ||
             url.UserInfo.Length != 0 || url.PathAndQuery != "/" || url.Fragment.Length != 0)
-            throw new InvalidOperationException("LISTEN_URL için http://localhost:5098 gibi yerel bir adres girin.");
+            throw new InvalidOperationException(Ui.InvalidListenUrl);
 
         return url.GetLeftPart(UriPartial.Authority);
     }
