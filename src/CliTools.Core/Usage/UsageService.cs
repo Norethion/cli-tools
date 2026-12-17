@@ -4,6 +4,7 @@ using System.Text.Json;
 using CliTools.Core.Config;
 using CliTools.Core.Models;
 using CliTools.Core.Util;
+using CliTools.Core.Localization;
 
 namespace CliTools.Core.Usage;
 
@@ -29,8 +30,8 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
         var claude = agent == AgentKind.Claude;
         var path = claude ? config.ClaudeCredentialsPath : config.CodexAuthPath;
         var login = UsageSnapshot.Failed(claude
-            ? "Claude Code oturumu gerekli. Aynı Windows hesabındaki VS Code eklentisinden giriş yapıp Yenile’ye basabilirsiniz."
-            : "Codex oturumu gerekli. Codex hesabınıza giriş yapıp Yenile’ye basın.") with { NeedsLogin = true };
+            ? Ui.ClaudeLoginRequired
+            : Ui.CodexLoginRequired) with { NeedsLogin = true };
         string? rejected = null;
         try
         {
@@ -48,7 +49,7 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
                 }
                 if (string.IsNullOrEmpty(token) || token == rejected) return login;
                 if (!ValidHeader(token) || (!string.IsNullOrEmpty(accountId) && !ValidHeader(accountId)))
-                    return UsageSnapshot.Failed("Oturum bilgisi geçersiz.");
+                    return UsageSnapshot.Failed(Ui.InvalidLogin);
 
                 using var request = new HttpRequestMessage(HttpMethod.Get, claude ? ClaudeUsageUrl : CodexUsageUrl);
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -65,9 +66,9 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
                     continue;
                 }
                 if (response.StatusCode == HttpStatusCode.Forbidden)
-                    return UsageSnapshot.Failed("Sağlayıcı bu hesapla limit sorgusuna izin vermedi.");
+                    return UsageSnapshot.Failed(Ui.UsageDenied);
                 if (!response.IsSuccessStatusCode)
-                    return UsageSnapshot.Failed($"Limit sorgusu başarısız oldu (HTTP {(int)response.StatusCode}).");
+                    return UsageSnapshot.Failed(string.Format(Ui.UsageHttpError, (int)response.StatusCode));
 
                 using var body = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(cancellationToken));
                 return claude
@@ -77,12 +78,12 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            return UsageSnapshot.Failed("Sağlayıcıya ulaşılamadı. Tekrar deneyin.");
+            return UsageSnapshot.Failed(Ui.UsageUnavailable);
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException
                                       or InvalidOperationException or FormatException or ArgumentOutOfRangeException)
         {
-            return UsageSnapshot.Failed("Oturum veya kullanım bilgisi okunamadı.");
+            return UsageSnapshot.Failed(Ui.UsageUnreadable);
         }
     }
 
@@ -108,16 +109,16 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
     /// </summary>
     internal static UsageSnapshot ParseClaude(JsonElement root, string? plan)
     {
-        var session = Bucket(root, "five_hour", "Current session");
+        var session = Bucket(root, "five_hour", Ui.CurrentSession);
         var windows = new List<LimitRow>();
         foreach (var (key, label) in new[]
                  {
-                     ("seven_day", "Haftalık · tümü"),
-                     ("seven_day_opus", "Haftalık · Opus"),
-                     ("seven_day_sonnet", "Haftalık · Sonnet"),
-                     ("seven_day_oauth_apps", "Haftalık · OAuth apps"),
-                     ("seven_day_cowork", "Haftalık · Cowork"),
-                     ("seven_day_omelette", "Haftalık · Omelette"),
+                     ("seven_day", Ui.WeeklyAll),
+                     ("seven_day_opus", string.Format(Ui.WeeklyModel, "Opus")),
+                     ("seven_day_sonnet", string.Format(Ui.WeeklyModel, "Sonnet")),
+                     ("seven_day_oauth_apps", string.Format(Ui.WeeklyModel, "OAuth apps")),
+                     ("seven_day_cowork", string.Format(Ui.WeeklyModel, "Cowork")),
+                     ("seven_day_omelette", string.Format(Ui.WeeklyModel, "Omelette")),
                  })
         {
             if (Bucket(root, key, label) is { } row) windows.Add(row);
@@ -170,7 +171,7 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
             foreach (var extra in additional.EnumerateArray())
             {
                 var node = extra.GetObject("rate_limit")?.GetObject("primary_window");
-                if (node is { } n && Window(n, extra.GetString("limit_name") ?? "ek limit") is { } row)
+                if (node is { } n && Window(n, extra.GetString("limit_name") ?? Ui.ExtraLimit) is { } row)
                     windows.Add(row);
             }
         }
@@ -220,9 +221,9 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
     {
         var minutes = (int)Math.Round((Number(node, "limit_window_seconds") ?? 0) / 60);
         if (minutes >= 10080)
-            return minutes > 10080 ? $"{Math.Round(minutes / 10080.0)} haftalık" : "Haftalık";
-        if (minutes >= 1440) return $"{Math.Round(minutes / 1440.0)} günlük";
-        return $"{Math.Round(minutes / 60.0)} saatlik";
+            return minutes > 10080 ? string.Format(Ui.Weeks, Math.Round(minutes / 10080.0)) : Ui.Weekly;
+        if (minutes >= 1440) return string.Format(Ui.Days, Math.Round(minutes / 1440.0));
+        return string.Format(Ui.Hours, Math.Round(minutes / 60.0));
     }
 
     private static double? Number(JsonElement node, string property)

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using CliTools.Core.Config;
 using CliTools.Core.Util;
 using Microsoft.Data.Sqlite;
+using CliTools.Core.Localization;
 
 namespace CliTools.Core.Codex;
 
@@ -47,7 +48,7 @@ public sealed partial class CodexStateDb(AppConfig config)
 
     public string RequireDbPath()
         => FindStateDbPath()
-           ?? throw new FileNotFoundException($"Codex durum veritabani yok: {config.CodexHome}\\state_*.sqlite");
+           ?? throw new FileNotFoundException(string.Format(Ui.MissingDatabase, Path.Combine(config.CodexHome, "state_*.sqlite")));
 
     /// <summary>WAL allows reads while Codex is running.</summary>
     public SqliteConnection OpenRead() => Open(SqliteOpenMode.ReadOnly);

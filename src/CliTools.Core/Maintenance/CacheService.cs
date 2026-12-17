@@ -1,6 +1,7 @@
 using CliTools.Core.Config;
 using CliTools.Core.Models;
 using CliTools.Core.Util;
+using CliTools.Core.Localization;
 
 namespace CliTools.Core.Maintenance;
 
@@ -83,12 +84,12 @@ public sealed class CacheService(AppConfig config)
     private string SafeFolder(AgentKind agent, string folder)
     {
         if (!Whitelist(agent).Contains(folder))
-            throw new UnauthorizedAccessException($"klasor izinli degil: {folder}");
+            throw new UnauthorizedAccessException(string.Format(Ui.InvalidFolder, folder));
         var home = Home(agent);
         var path = Path.Combine(home, folder);
         if (!PathUtil.IsUnder(path, home) ||
             Path.GetFullPath(path).Equals(Path.GetFullPath(home), StringComparison.OrdinalIgnoreCase))
-            throw new UnauthorizedAccessException("path traversal");
+            throw new UnauthorizedAccessException(Ui.UnsafePath);
         return path;
     }
 }

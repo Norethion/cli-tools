@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using CliTools.Core.Config;
+using CliTools.Core.Localization;
 
 namespace CliTools.Core.Maintenance;
 
@@ -37,7 +38,7 @@ public sealed partial class CodexPluginService(AppConfig config)
     public void Toggle(string pluginKey, bool enabled)
     {
         if (!PluginKeyRegex().IsMatch(pluginKey ?? ""))
-            throw new UnauthorizedAccessException("gecersiz plugin anahtari");
+            throw new UnauthorizedAccessException(Ui.InvalidPlugin);
         if (!File.Exists(config.CodexConfigPath))
             throw new FileNotFoundException(config.CodexConfigPath);
 

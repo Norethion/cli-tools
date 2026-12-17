@@ -2,6 +2,7 @@ using CliTools.Core.Claude;
 using CliTools.Core.Codex;
 using CliTools.Core.Models;
 using CliTools.Core.Sync;
+using CliTools.Core.Localization;
 
 namespace CliTools.Core.Maintenance;
 
@@ -17,7 +18,7 @@ public sealed class ChatDeleter(ClaudeStore claude, CodexStore codex, SyncServic
 {
     public ChatDeleteResult Delete(AgentKind agent, IReadOnlyList<SessionRef> sessions, bool alsoPeer)
     {
-        if (sessions.Count == 0) throw new InvalidOperationException("Silinecek sohbet yok");
+        if (sessions.Count == 0) throw new InvalidOperationException(Ui.NoChatsToDelete);
 
         // Build the pair map once per batch to avoid parsing the state file for each session.
         var mates = alsoPeer ? sync.Counterparts(agent) : null;
@@ -86,7 +87,7 @@ public sealed class ChatDeleter(ClaudeStore claude, CodexStore codex, SyncServic
                                       or UnauthorizedAccessException or FileNotFoundException
                                       or DirectoryNotFoundException or TimeoutException)
         {
-            return $"{mate.Side.Label()} eşi silinemedi: {e.Message}";
+            return string.Format(Ui.PeerDeleteError, mate.Side.Label(), e.Message);
         }
     }
 }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using CliTools.Core.Config;
 using CliTools.Core.Models;
 using CliTools.Core.Util;
+using CliTools.Core.Localization;
 
 namespace CliTools.Core.Claude;
 
@@ -177,12 +178,12 @@ public sealed class ClaudeStore(AppConfig config)
     public DeleteResult DeleteSession(string project, string uuid)
     {
         var dir = SafeProjectDir(project);
-        if (!PathUtil.IsUuid(uuid)) throw new UnauthorizedAccessException("gecersiz uuid");
+        if (!PathUtil.IsUuid(uuid)) throw new UnauthorizedAccessException(Ui.InvalidUuid);
 
         var file = Path.Combine(dir, uuid + ".jsonl");
         var subDir = Path.Combine(dir, uuid);
         if (!PathUtil.IsUnder(file, dir) || !PathUtil.IsUnder(subDir, dir))
-            throw new UnauthorizedAccessException("path traversal");
+            throw new UnauthorizedAccessException(Ui.UnsafePath);
 
         long deletedBytes = 0;
         if (File.Exists(file))
@@ -272,18 +273,18 @@ public sealed class ClaudeStore(AppConfig config)
 
     private string SafeProjectDir(string project)
     {
-        if (!PathUtil.IsSafeName(project)) throw new UnauthorizedAccessException("gecersiz proje adi");
+        if (!PathUtil.IsSafeName(project)) throw new UnauthorizedAccessException(Ui.InvalidProject);
         var dir = Path.Combine(ProjectsDir, project);
-        if (!PathUtil.IsUnder(dir, ProjectsDir)) throw new UnauthorizedAccessException("path traversal");
+        if (!PathUtil.IsUnder(dir, ProjectsDir)) throw new UnauthorizedAccessException(Ui.UnsafePath);
         if (!Directory.Exists(dir)) throw new DirectoryNotFoundException(project);
         return dir;
     }
 
     private static string SafeSessionFile(string dir, string uuid)
     {
-        if (!PathUtil.IsUuid(uuid)) throw new UnauthorizedAccessException("gecersiz uuid");
+        if (!PathUtil.IsUuid(uuid)) throw new UnauthorizedAccessException(Ui.InvalidUuid);
         var file = Path.Combine(dir, uuid + ".jsonl");
-        if (!PathUtil.IsUnder(file, dir)) throw new UnauthorizedAccessException("path traversal");
+        if (!PathUtil.IsUnder(file, dir)) throw new UnauthorizedAccessException(Ui.UnsafePath);
         if (!File.Exists(file)) throw new FileNotFoundException(uuid);
         return file;
     }

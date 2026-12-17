@@ -1,3 +1,5 @@
+using CliTools.Core.Localization;
+
 namespace CliTools.Core.Models;
 
 public enum AgentKind
@@ -16,7 +18,7 @@ public static class AgentKindExtensions
     {
         "codex" => AgentKind.Codex,
         "claude" or null or "" => AgentKind.Claude,
-        _ => throw new ArgumentException($"bilinmeyen agent: {value}"),
+        _ => throw new ArgumentException(string.Format(Ui.UnknownAgent, value)),
     };
 }
 

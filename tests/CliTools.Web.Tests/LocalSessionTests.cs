@@ -20,15 +20,7 @@ public class LocalSessionTests
             var port = ((IPEndPoint)first.LocalEndpoint).Port;
             using var second = new TcpListener(IPAddress.Loopback, port + 1);
             if (occupied == 2) second.Start();
-            var config = new AppConfig
-            {
-                ListenUrl = occupied == 0 ? "http://127.0.0.1:0" : $"http://localhost:{port}",
-                UserProfile = root.FullName,
-                ClaudeHome = Path.Combine(root.FullName, ".claude"),
-                CodexHome = Path.Combine(root.FullName, ".codex"),
-                CodexCliPath = "not-installed", SyncStatePath = Path.Combine(root.FullName, "sync.json"),
-                ConfigDir = root.FullName, DataDir = root.FullName
-            };
+            var config = TestConfig(root.FullName, occupied == 0 ? "http://127.0.0.1:0" : $"http://localhost:{port}");
             var session = new LocalSession();
             await using var app = Program.Start(config, session);
             if (occupied > 0) Assert.Equal($"http://localhost:{port + occupied}", app.Urls.Single());
@@ -87,4 +79,12 @@ public class LocalSessionTests
             root.Delete(recursive: true);
         }
     }
+
+    internal static AppConfig TestConfig(string root, string url = "http://127.0.0.1:0") => new()
+    {
+        ListenUrl = url, UserProfile = root,
+        ClaudeHome = Path.Combine(root, ".claude"), CodexHome = Path.Combine(root, ".codex"),
+        CodexCliPath = "not-installed", SyncStatePath = Path.Combine(root, "sync.json"),
+        ConfigDir = root, DataDir = root
+    };
 }

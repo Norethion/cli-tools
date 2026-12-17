@@ -2,6 +2,7 @@ using System.Diagnostics;
 using CliTools.Core.Config;
 using CliTools.Core.Models;
 using CliTools.Core.Util;
+using CliTools.Core.Localization;
 
 namespace CliTools.Core.Codex;
 
@@ -71,7 +72,7 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
 
     public IReadOnlyList<SessionInfo> ListSessions(string project)
     {
-        if (!PathUtil.IsSafeName(project)) throw new UnauthorizedAccessException("gecersiz proje adi");
+        if (!PathUtil.IsSafeName(project)) throw new UnauthorizedAccessException(Ui.InvalidProject);
 
         var result = new List<SessionInfo>();
         foreach (var thread in stateDb.ListThreads())
@@ -111,7 +112,7 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
     {
         var thread = RequireThread(uuid);
         var file = stateDb.ResolveRollout(thread)
-            ?? throw new FileNotFoundException($"rollout dosyasi yok: {thread.RolloutPath}");
+            ?? throw new FileNotFoundException(string.Format(Ui.MissingRollout, thread.RolloutPath));
 
         var (messages, total) = CodexRollout.ToMessages(file, skip, take);
         return new SessionTranscript(messages, [], total);
@@ -132,12 +133,12 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
         try
         {
             process = Process.Start(start)
-                      ?? throw new InvalidOperationException("codex CLI baslatilamadi");
+                      ?? throw new InvalidOperationException(Ui.CodexStartError);
         }
         catch (System.ComponentModel.Win32Exception e)
         {
             throw new InvalidOperationException(
-                $"codex CLI calistirilamadi ({config.CodexCliPath}): {e.Message}");
+                string.Format(Ui.CodexRunError, config.CodexCliPath, e.Message));
         }
 
         using var _ = process;
@@ -146,14 +147,14 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
         if (!process.WaitForExit(120_000))
         {
             try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-            throw new TimeoutException("codex delete zaman asimina ugradi");
+            throw new TimeoutException(Ui.CodexTimeout);
         }
         if (process.ExitCode != 0)
         {
             var detail = (stderr.Length > 0 ? stderr : stdout).Trim();
             if (detail.Length > 400) detail = detail[..400];
             throw new InvalidOperationException(
-                $"codex delete basarisiz: {(detail.Length > 0 ? detail : "bilinmeyen hata")}");
+                string.Format(Ui.CodexDeleteError, detail.Length > 0 ? detail : Ui.UnknownError));
         }
 
         if (file is not null && File.Exists(file)) File.Delete(file);
@@ -242,7 +243,7 @@ public sealed class CodexStore(AppConfig config, CodexStateDb stateDb)
 
     private CodexThread RequireThread(string uuid)
     {
-        if (!PathUtil.IsUuid(uuid)) throw new UnauthorizedAccessException("gecersiz uuid");
+        if (!PathUtil.IsUuid(uuid)) throw new UnauthorizedAccessException(Ui.InvalidUuid);
         return stateDb.FindThread(uuid) ?? throw new FileNotFoundException(uuid);
     }
 

@@ -4,8 +4,7 @@
 
 CliTools manages **Claude Code** and **Codex** conversations on your Windows PC.
 Search, preview and transfer conversations between the two tools.
-The current dashboard and tray menus are in Turkish.
-This guide uses the English equivalents of their labels.
+The dashboard and system tray support English and Turkish.
 
 [Download for Windows x64](https://github.com/Norethion/cli-tools/releases/latest) · [MIT license](LICENSE)
 
@@ -52,6 +51,15 @@ Sync and deletion modify real files.
 Back up important data first.
 Setup leaves any previous Windows service in place.
 Avoid running operations on the same data in both copies at once.
+
+### Interface language
+
+Select **TR** or **EN** in the top right of the dashboard to switch languages without losing the current tab or search.
+You can also right-click the tray icon and select **Language**.
+Refresh an open dashboard after changing the language from the tray.
+The first launch uses Turkish on Turkish Windows profiles and English otherwise.
+Both menus share the preference stored in `%LOCALAPPDATA%\CliTools\config\language` or in your custom `CONFIG_DIR`.
+Switching languages changes interface text, dates and numbers while preserving chat content, plugin descriptions and sync data.
 
 ### Run from source
 
@@ -393,6 +401,7 @@ dotnet test CliTools.slnx
 
 | Area | What is checked |
 |---|---|
+| Localization | English and Turkish resource keys and placeholders, all five tabs, tray preferences, date and number formats, and authenticated language switching |
 | Path / name | cwd encoding, `\\?\` long-path prefix, path traversal rejection |
 | Project name | reading cwd from the end of a file, rejecting a path that conflicts with the folder, drive letter |
 | Ordering | same relative order on both sides, case-insensitive matching |

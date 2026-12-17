@@ -13,4 +13,13 @@
   <ItemGroup>
     <InternalsVisibleTo Include="CliTools.Core.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Update="Localization\Ui.resx">
+      <StronglyTypedLanguage>C#</StronglyTypedLanguage>
+      <StronglyTypedNamespace>CliTools.Core.Localization</StronglyTypedNamespace>
+      <StronglyTypedClassName>Ui</StronglyTypedClassName>
+      <StronglyTypedFileName>$(IntermediateOutputPath)Ui.g.cs</StronglyTypedFileName>
+      <PublicClass>true</PublicClass>
+    </EmbeddedResource>
+  </ItemGroup>
 </Project>

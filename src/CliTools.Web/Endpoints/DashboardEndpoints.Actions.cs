@@ -3,6 +3,7 @@ using CliTools.Core.Codex;
 using CliTools.Core.Maintenance;
 using CliTools.Core.Models;
 using CliTools.Core.Sync;
+using CliTools.Core.Localization;
 
 namespace CliTools.Web.Endpoints;
 
@@ -16,7 +17,7 @@ public static partial class DashboardEndpoints
         app.MapPost("/dashboard/usage/claude/login", async (ClaudeLogin login, CancellationToken token) =>
         {
             if (await login.SignInAsync(token)) return Results.Redirect("/dashboard?tab=usage");
-            var message = Uri.EscapeDataString("Claude girişi tamamlanamadı. VS Code üzerinden oturum açıp Yenile’ye basabilirsiniz.");
+            var message = Uri.EscapeDataString(Ui.ClaudeLoginError);
             return Results.Redirect($"/dashboard?tab=usage&kind=err&msg={message}");
         });
 
@@ -62,7 +63,7 @@ public static partial class DashboardEndpoints
                     ParseDouble(form["minKb"]));
 
                 if (filters.OlderThanDays is null && filters.MinKb is null && filters.Project is null)
-                    throw new InvalidOperationException("En az bir filtre gerekli");
+                    throw new InvalidOperationException(Ui.FilterRequired);
 
                 // Use the project's name from each search result. A global search leaves the form's project
                 // empty, but Claude deletion needs a directory.
@@ -80,9 +81,9 @@ public static partial class DashboardEndpoints
             {
                 var agent = AgentKindExtensions.Parse(form["agent"]);
                 var folders = form["folders"].Where(f => f is not null).Select(f => f!).ToList();
-                if (folders.Count == 0) throw new InvalidOperationException("Klasör seçilmedi");
+                if (folders.Count == 0) throw new InvalidOperationException(Ui.FolderRequired);
                 var result = cache.Cleanup(agent, folders);
-                return ($"{result.DeletedFiles} dosya · {Html.FormatKb(result.FreedKb)}", $"agent={agent.Slug()}");
+                return ($"{result.DeletedFiles} {(result.DeletedFiles == 1 ? Ui.FileUnit : Ui.Files)} · {Html.FormatKb(result.FreedKb)}", $"agent={agent.Slug()}");
             }));
 
         app.MapPost("/dashboard/plugin/toggle",
@@ -94,7 +95,7 @@ public static partial class DashboardEndpoints
                 var enabled = form["enabled"].ToString() == "true";
                 if (agent == AgentKind.Codex) codexPlugins.Toggle(key, enabled);
                 else plugins.Toggle(key, enabled);
-                return ($"{key} {(enabled ? "etkin" : "kapalı")}", $"agent={agent.Slug()}");
+                return ($"{key} {(enabled ? Ui.Enabled : Ui.Disabled)}", $"agent={agent.Slug()}");
             }));
 
         app.MapPost("/dashboard/sync/remove-imports", (HttpContext http, SyncService sync) =>
@@ -102,8 +103,8 @@ public static partial class DashboardEndpoints
             {
                 var side = AgentKindExtensions.Parse(form["side"]);
                 var result = sync.RemoveImports(side);
-                var message = $"{result.Deleted} aktarım silindi · {Html.FormatKb(result.FreedKb)}";
-                if (result.Skipped > 0) message += $" · {result.Skipped} atlandı";
+                var message = $"{string.Format(Ui.TransfersDeleted, result.Deleted)} · {Html.FormatKb(result.FreedKb)}";
+                if (result.Skipped > 0) message += $" · {string.Format(Ui.Skipped, result.Skipped)}";
                 return (message, "");
             }));
 
@@ -112,9 +113,8 @@ public static partial class DashboardEndpoints
             {
                 var result = sync.Reconcile();
                 var message = result.Marked == 0 && result.Dropped == 0
-                    ? $"Tablo zaten diskle uyumlu · {result.Remaining} kayıt"
-                    : $"{result.Marked} kayıt kaldırıldı işaretlendi · " +
-                      $"{result.Dropped} ölü satır düştü · {result.Remaining} kaldı";
+                    ? string.Format(Ui.AlreadyReconciled, result.Remaining)
+                    : string.Format(Ui.Reconciled, result.Marked, result.Dropped, result.Remaining);
                 return (message, "");
             }));
 
@@ -126,7 +126,7 @@ public static partial class DashboardEndpoints
                     "claude" => ConflictResolution.KeepClaude,
                     "codex" => ConflictResolution.KeepCodex,
                     "fork" => ConflictResolution.Fork,
-                    _ => throw new ArgumentException("gecersiz karar"),
+                    _ => throw new ArgumentException(Ui.InvalidResolution),
                 };
                 return (sync.Resolve(form["conversationId"].ToString(), resolution), "");
             }));
@@ -142,7 +142,7 @@ public static partial class DashboardEndpoints
                     selected = form["ids"].Where(v => !string.IsNullOrEmpty(v))
                         .Select(v => v!).ToHashSet(StringComparer.Ordinal);
                     if (selected.Count == 0)
-                        throw new InvalidOperationException("Hiçbir aktarım seçilmedi");
+                        throw new InvalidOperationException(Ui.NoTransfersSelected);
                 }
 
                 var options = new SyncOptions
@@ -156,13 +156,13 @@ public static partial class DashboardEndpoints
                 var report = sync.Run(options);
                 if (report.Blocker is not null) throw new InvalidOperationException(report.Blocker);
 
-                var message = $"{report.Counts.Created} ilk aktarım, {report.Counts.Forwarded} ileri sarma";
+                var message = string.Format(Ui.SyncResults, report.Counts.Created, report.Counts.Forwarded);
                 if (report.Counts.NamesRestored > 0)
-                    message += $" · {report.Counts.NamesRestored} ad onarıldı";
+                    message += " · " + string.Format(Ui.NamesRestored, report.Counts.NamesRestored);
                 if (report.Counts.Conflicts > 0)
-                    message += $" · {report.Counts.Conflicts} çakışma karar bekliyor";
+                    message += " · " + string.Format(Ui.PendingConflicts, report.Counts.Conflicts);
                 if (report.Errors.Count > 0)
-                    message += $" · {report.Errors.Count} işlem başarısız";
+                    message += " · " + string.Format(Ui.FailedActions, report.Errors.Count);
                 return (message, "");
             }));
     }
@@ -173,9 +173,9 @@ public static partial class DashboardEndpoints
     {
         var result = deleter.Delete(agent, sessions, form[PeerField].ToString() == "1");
 
-        var message = $"{result.Deleted} sohbet silindi · {Html.FormatKb(result.FreedKb)}";
-        if (result.Peers > 0) message += $" · karşı taraftan {result.Peers}";
-        if (result.Errors.Count > 0) message += $" · {result.Errors.Count} hata: {result.Errors[0]}";
+        var message = $"{string.Format(Ui.DeletedChats, result.Deleted)} · {Html.FormatKb(result.FreedKb)}";
+        if (result.Peers > 0) message += " · " + string.Format(Ui.DeletedPeers, result.Peers);
+        if (result.Errors.Count > 0) message += " · " + string.Format(Ui.DeleteErrors, result.Errors.Count, result.Errors[0]);
         return message;
     }
 

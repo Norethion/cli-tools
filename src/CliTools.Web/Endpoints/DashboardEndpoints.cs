@@ -7,6 +7,7 @@ using CliTools.Core.Models;
 using CliTools.Core.Sync;
 using CliTools.Core.Usage;
 using static CliTools.Web.Endpoints.Html;
+using CliTools.Core.Localization;
 
 namespace CliTools.Web.Endpoints;
 
@@ -21,6 +22,22 @@ public static partial class DashboardEndpoints
         var favicon = Results.Text(Favicon.Svg, Favicon.ContentType);
         app.MapGet("/favicon.svg", () => favicon);
         app.MapGet("/favicon.ico", () => favicon);
+
+        static QueryString Filters(HttpRequest request) =>
+            QueryString.Create(request.Query.Where(p => p.Key is "tab" or "agent" or "q" or "project" or "session"
+                or "only" or "width" or "force"));
+
+        app.MapPost("/dashboard/language", async (HttpRequest request, LanguagePreference language) =>
+        {
+            if (!request.HasFormContentType) return Results.BadRequest();
+            var form = await request.ReadFormAsync(request.HttpContext.RequestAborted);
+            var code = form["language"].ToString();
+            if (!LanguagePreference.IsSupported(code)) return Results.BadRequest();
+            var filters = Filters(request);
+            if (!language.Save(code))
+                filters = filters.Add("kind", "err").Add("msg", Ui.SaveLanguageError);
+            return Results.LocalRedirect("/dashboard" + filters);
+        });
 
         app.MapGet("/api/health", () => Results.Ok(new { ok = true }));
 
@@ -39,7 +56,7 @@ public static partial class DashboardEndpoints
                 _ => RenderChats(claudeStore, codexStore, sync, query),
             };
             return Results.Content(
-                Page(tab, query.Text("msg"), query.Text("kind"), body),
+                Page(tab, query.Text("msg"), query.Text("kind"), body, Filters(http.Request)),
                 "text/html; charset=utf-8");
         });
 
@@ -86,7 +103,7 @@ public static partial class DashboardEndpoints
 
         // Reserve the available height for the three chat columns.
         var sb = new StringBuilder();
-        sb.Append(PanelHeader("01", "Sohbetler"));
+        sb.Append(PanelHeader("01", Ui.Chats));
 
         // Carry the search term through project and session links to preserve the current filter.
         string Link(string? forProject, string? forSession)
@@ -114,7 +131,7 @@ public static partial class DashboardEndpoints
         }
         catch (Exception e) when (e is IOException or FileNotFoundException)
         {
-            return sb.Append($"<div class=\"usage-error\"><div class=\"ttl\">Liste alınamadı</div>{E(e.Message)}</div>")
+            return sb.Append($"<div class=\"usage-error\"><div class=\"ttl\">{Ui.ListError}</div>{E(e.Message)}</div>")
                 .ToString();
         }
 
@@ -141,7 +158,7 @@ public static partial class DashboardEndpoints
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return sb.Append($"<div class=\"usage-error\"><div class=\"ttl\">Arama yapılamadı</div>{E(e.Message)}</div>")
+            return sb.Append($"<div class=\"usage-error\"><div class=\"ttl\">{Ui.SearchError}</div>{E(e.Message)}</div>")
                 .ToString();
         }
 
@@ -191,7 +208,7 @@ public static partial class DashboardEndpoints
             ? $"<input type=\"hidden\" name=\"project\" value=\"{E(project)}\">"
             : "";
         var clear = search is { Length: > 0 }
-            ? $"<a class=\"clear\" href=\"/dashboard?tab=chats&amp;agent={agent.Slug()}\" title=\"Aramayı temizle\">×</a>"
+            ? $"<a class=\"clear\" href=\"/dashboard?tab=chats&amp;agent={agent.Slug()}\" title=\"{E(Ui.ClearSearch)}\">×</a>"
             : "";
 
         return $"""
@@ -199,8 +216,8 @@ public static partial class DashboardEndpoints
               <input type="hidden" name="tab" value="chats">
               <input type="hidden" name="agent" value="{agent.Slug()}">
               {projectField}
-              <input type="text" name="q" value="{E(search)}" placeholder="proje veya oturum ara" autocomplete="off">
-              <button type="submit">Ara</button>
+              <input type="text" name="q" value="{E(search)}" placeholder="{E(Ui.SearchPlaceholder)}" autocomplete="off">
+              <button type="submit">{Ui.Search}</button>
               {clear}
             </form>
             """;
@@ -212,16 +229,16 @@ public static partial class DashboardEndpoints
         var link = view.Link;
         var sb = new StringBuilder();
         var count = projects.Count == total ? $"{total}" : $"{projects.Count}/{total}";
-        sb.Append("<div class=\"chats-col\" data-keep-scroll=\"projects\"><h4 class=\"col-title\"><span>Projeler</span>")
+        sb.Append($"<div class=\"chats-col\" data-keep-scroll=\"projects\"><h4 class=\"col-title\"><span>{Ui.Projects}</span>")
           .Append($"<span class=\"count\">{count}</span></h4>");
 
-        if (projects.Count == 0) sb.Append(Empty(total == 0 ? "Proje yok" : "Aramaya uyan proje yok"));
+        if (projects.Count == 0) sb.Append(Empty(total == 0 ? Ui.NoProjects : Ui.NoMatchingProjects));
         foreach (var p in projects)
         {
             var cls = active?.Name == p.Name ? " active" : "";
             sb.Append($"<a class=\"project-item{cls}\" title=\"{E(p.Path)}\" href=\"{link(p.Name, null)}\">")
               .Append($"<div class=\"pname\">{E(p.Display)}</div><div class=\"pmeta\">")
-              .Append($"<span><span class=\"num\">{p.SessionCount}</span> oturum</span>")
+              .Append($"<span><span class=\"num\">{p.SessionCount}</span> {(p.SessionCount == 1 ? Ui.Session : Ui.SessionsUnit)}</span>")
               .Append($"<span>{FormatKb(p.TotalKb)}</span><span>{FormatDate(p.Latest)}</span>")
               .Append("</div></a>");
         }
@@ -235,8 +252,8 @@ public static partial class DashboardEndpoints
         var sb = new StringBuilder();
         if (project is null)
         {
-            return sb.Append("<div class=\"chats-col\" data-keep-scroll=\"sessions\"><h4 class=\"col-title\"><span>Oturumlar</span></h4>")
-                .Append(Empty("Sol panelden bir proje seç")).Append("</div>").ToString();
+            return sb.Append($"<div class=\"chats-col\" data-keep-scroll=\"sessions\"><h4 class=\"col-title\"><span>{Ui.Sessions}</span></h4>")
+                .Append(Empty(Ui.PickProject)).Append("</div>").ToString();
         }
 
         IReadOnlyList<SessionInfo> sessions;
@@ -246,7 +263,7 @@ public static partial class DashboardEndpoints
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
         {
-            return sb.Append("<div class=\"chats-col\" data-keep-scroll=\"sessions\"><h4 class=\"col-title\"><span>Oturumlar</span></h4>")
+            return sb.Append($"<div class=\"chats-col\" data-keep-scroll=\"sessions\"><h4 class=\"col-title\"><span>{Ui.Sessions}</span></h4>")
                 .Append(Empty(e.Message)).Append("</div>").ToString();
         }
 
@@ -258,33 +275,33 @@ public static partial class DashboardEndpoints
 
         var count = sessions.Count == allSessions ? $"{allSessions}" : $"{sessions.Count}/{allSessions}";
         sb.Append("<div class=\"chats-col\" data-keep-scroll=\"sessions\"><h4 class=\"col-title\">")
-          .Append("<span><input type=\"checkbox\" data-select-all title=\"Tümünü seç\"> Oturumlar</span>")
+          .Append($"<span><input type=\"checkbox\" data-select-all title=\"{Ui.SelectAll}\"> {Ui.Sessions}</span>")
           .Append($"<span class=\"count\">{count}</span></h4>");
         if (sessions.Count == 0)
-            sb.Append(Empty(allSessions == 0 ? "Oturum yok" : "Aramaya uyan oturum yok"));
+            sb.Append(Empty(allSessions == 0 ? Ui.NoSessions : Ui.NoMatchingSessions));
 
         foreach (var s in sessions)
         {
             var cls = s.Uuid == selected ? " active" : "";
             var sizeKb = s.SizeKb + s.SubagentSizeKb;
-            var volume = s.LineCount is { } lines ? $"{lines} satır" : $"{FormatTokens(s.Tokens)} tok";
+            var volume = s.LineCount is { } lines ? $"{lines} {(lines == 1 ? Ui.Line : Ui.Lines)}" : $"{FormatTokens(s.Tokens)} tok";
             var href = link(project.Name, s.Uuid);
             // Mark paired rows so the confirmation dialog can count selected sessions with partners.
             var peer = view.Counterparts.GetValueOrDefault(s.Uuid) is { Exists: true } ? " data-peer" : "";
 
             sb.Append($"<div class=\"session-card{cls}\" data-select-item><div class=\"top\">")
               .Append($"<input type=\"checkbox\" data-select-row{peer} name=\"uuid\" ")
-              .Append($"form=\"chatsDelete\" value=\"{E(s.Uuid)}\" title=\"Seç\">")
+              .Append($"form=\"chatsDelete\" value=\"{E(s.Uuid)}\" title=\"{Ui.Select}\">")
               .Append($"<span class=\"meta\">{FormatDate(s.Modified)} · {FormatKb(sizeKb)} · {volume}</span>")
               .Append("</div>")
               .Append($"<a class=\"preview\" href=\"{href}\">{E(Trim(s.Title ?? s.Preview, 220))}</a>")
               .Append("<div class=\"badges\">");
 
             if (!string.IsNullOrEmpty(s.GitBranch)) sb.Append($"<span class=\"badge git\">⎇ {E(s.GitBranch)}</span>");
-            if (s.IsRunning) sb.Append("<span class=\"badge gold\" title=\"Son tur başladı; henüz bitiş kaydı yok\">● Devam ediyor</span>");
+            if (s.IsRunning) sb.Append($"<span class=\"badge gold\" title=\"{E(Ui.RunningHint)}\">● {Ui.InProgress}</span>");
             if (s.HasSubagents) sb.Append($"<span class=\"badge gold\">+{s.SubagentCount}</span>");
             if (!string.IsNullOrEmpty(s.Model)) sb.Append($"<span class=\"badge\">{E(s.Model)}</span>");
-            if (s.Missing) sb.Append("<span class=\"badge danger\">dosya yok</span>");
+            if (s.Missing) sb.Append($"<span class=\"badge danger\">{Ui.MissingFile}</span>");
             sb.Append($"<span class=\"badge\" title=\"{E(s.Cwd)}\">{E(LastSegment(s.Cwd))}</span>");
             sb.Append("</div></div>");
         }
@@ -305,10 +322,10 @@ public static partial class DashboardEndpoints
     {
         var sb = new StringBuilder();
         sb.Append("<div class=\"chats-col\" data-keep-scroll=\"preview\">")
-          .Append("<h4 class=\"col-title\"><span>Önizleme</span></h4>");
+          .Append($"<h4 class=\"col-title\"><span>{Ui.Preview}</span></h4>");
 
         if (project is null || string.IsNullOrEmpty(session))
-            return sb.Append(Empty("Bir oturum seç")).Append("</div>").ToString();
+            return sb.Append(Empty(Ui.PickSession)).Append("</div>").ToString();
 
         SessionTranscript transcript;
         try
@@ -320,15 +337,15 @@ public static partial class DashboardEndpoints
             return sb.Append(Empty(e.Message)).Append("</div>").ToString();
         }
 
-        if (transcript.Total == 0) sb.Append(Empty("İçerik yok"));
+        if (transcript.Total == 0) sb.Append(Empty(Ui.NoContent));
 
         // Place the subagent summary before the paginated messages because it describes the whole session.
         if (transcript.Subagents.Count > 0)
         {
-            sb.Append($"<div class=\"msg system\"><div class=\"role\">subagents ({transcript.Subagents.Count})</div>")
+            sb.Append($"<div class=\"msg system\"><div class=\"role\">{Ui.Subagents} ({transcript.Subagents.Count})</div>")
               .Append("<div class=\"content\">")
               .Append(string.Join("<br>", transcript.Subagents.Select(s =>
-                  $"{E(s.File)} · {s.LineCount} satır, {FormatKb(s.SizeKb)}")))
+                  $"{E(s.File)} · {s.LineCount} {(s.LineCount == 1 ? Ui.Line : Ui.Lines)}, {FormatKb(s.SizeKb)}")))
               .Append("</div></div>");
         }
 
@@ -383,7 +400,7 @@ public static partial class DashboardEndpoints
                 "assistant" => "assistant",
                 _ => "system",
             };
-            sb.Append($"<div class=\"msg {role}\"><div class=\"role\"><span>{E(message.Role)}</span>")
+            sb.Append($"<div class=\"msg {role}\"><div class=\"role\"><span>{E(role switch { "user" => Ui.User, "assistant" => Ui.Assistant, _ => Ui.SystemRole })}</span>")
               .Append($"<span class=\"ts\">{FormatDate(message.Timestamp)}</span></div>");
             foreach (var block in message.Content) sb.Append(RenderBlock(block));
             sb.Append("</div>");
@@ -397,11 +414,11 @@ public static partial class DashboardEndpoints
             var url = $"/dashboard/chats/messages?agent={reference.Agent}" +
                       $"&amp;project={Uri.EscapeDataString(reference.Project)}" +
                       $"&amp;session={Uri.EscapeDataString(reference.Session)}&amp;from={loaded}";
-            sb.Append($"<div class=\"more\" data-more=\"{url}\">{loaded} / {transcript.Total} mesaj</div>");
+            sb.Append($"<div class=\"more\" data-more=\"{url}\">{string.Format(Ui.MessageProgress, loaded, transcript.Total)}</div>");
         }
         else
         {
-            sb.Append($"<div class=\"more done\">{transcript.Total} mesajın tamamı</div>");
+            sb.Append($"<div class=\"more done\">{string.Format(Ui.AllMessages, transcript.Total)}</div>");
         }
         return sb.ToString();
     }
@@ -410,11 +427,11 @@ public static partial class DashboardEndpoints
     {
         BlockKind.Text => $"<div class=\"content\">{E(block.Text)}</div>",
         BlockKind.ToolUse =>
-            $"<div class=\"tool-block\"><div class=\"tname\">→ {E(block.Name ?? "tool")}</div>" +
+            $"<div class=\"tool-block\"><div class=\"tname\">→ {E(block.Name ?? Ui.Tool)}</div>" +
             $"<pre>{E(block.Text)}</pre></div>",
         BlockKind.ToolResult =>
             $"<div class=\"tool-block tool-result{(block.IsError ? " error" : "")}\">" +
-            $"<div class=\"tname\">{(block.IsError ? "✗ HATA" : "← SONUÇ")}</div>" +
+            $"<div class=\"tname\">{(block.IsError ? "✗ " + Ui.ToolError : "← " + Ui.ToolResult)}</div>" +
             $"<pre>{E(block.Text)}</pre></div>",
         BlockKind.Thinking => $"<div class=\"thinking-block\">{E(block.Text)}</div>",
         _ => $"<div class=\"content\">{E(block.Text)}</div>",
@@ -430,13 +447,13 @@ public static partial class DashboardEndpoints
     private static string DeleteSelectedForm(ChatsView view, ProjectInfo project)
         => $"""
             <form id="chatsDelete" method="post" action="/dashboard/session/delete"
-                  data-confirm="Seçili sohbetler silinecek. Geri alınamaz."
-                  data-select-confirm="{E("{n} sohbet silinecek. Geri alınamaz.")}"
-                  data-select-peer-note="{E("Bunlardan {p} tanesinin karşı tarafta eşi var; yalnızca burayı silersen bir sonraki eşitleme onları geri getirir.")}"
-                  data-select-peer-option="{E("Eşi olan {p} sohbeti karşı taraftan da sil")}"
+                  data-confirm="{E(Ui.ConfirmDelete)}"
+                  data-select-confirm="{E(Ui.ConfirmDeleteCount)}"
+                  data-select-peer-note="{E(Ui.PeerWarning)}"
+                  data-select-peer-option="{E(Ui.DeletePeersCount)}"
                   data-confirm-option-name="{PeerField}">
               {view.Fields(project.Name)}
-              <button class="danger" type="submit" data-select-apply>Seçilenleri sil</button>
+              <button class="danger" type="submit" data-select-apply>{Ui.DeleteSelected}</button>
               <span class="selcount" data-select-count></span>
             </form>
             """;
@@ -447,20 +464,19 @@ public static partial class DashboardEndpoints
         // count partners.
         var hasPeers = view.Counterparts.Count > 0;
         var peerNote = hasPeers
-            ? " Eşi olan sohbetler bir sonraki eşitlemede karşı taraftan geri gelir."
+            ? " " + Ui.PeerNote
             : "";
         var peerOption = hasPeers
-            ? " data-confirm-option=\"Eşi olanları karşı taraftan da sil\"" +
+            ? $" data-confirm-option=\"{E(Ui.DeletePeers)}\"" +
               $" data-confirm-option-name=\"{PeerField}\""
             : "";
 
         // Delete chats only. Preserve the project folder, memory/, sessions-index.json and conflict backups.
         var deleteProject = project is null ? "" : $"""
             <form method="post" action="/dashboard/project/delete"
-                  data-confirm="{E("Bu projedeki TÜM sohbetler silinecek. Geri alınamaz. "
-                      + "Klasörün kendisi ve sohbet dışı içeriği (memory/ gibi) kalır." + peerNote)}"{peerOption}>
+                  data-confirm="{E(Ui.ConfirmDeleteProject + peerNote)}"{peerOption}>
               {view.Fields(project.Name)}
-              <button class="danger" type="submit">Projedeki tüm sohbetleri sil</button>
+              <button class="danger" type="submit">{Ui.DeleteProjectChats}</button>
             </form>
             """;
 
@@ -470,13 +486,13 @@ public static partial class DashboardEndpoints
               {(project is null ? "" : DeleteSelectedForm(view, project))}
               <div class="toolbar-end">
                 <form method="post" action="/dashboard/bulk-delete"
-                      data-confirm="{E("Filtreye uyan tüm sohbetler silinecek. Geri alınamaz." + peerNote)}"{peerOption}>
+                      data-confirm="{E(Ui.ConfirmDeleteFiltered + peerNote)}"{peerOption}>
                   {view.Fields(project?.Name)}
-                  <label class="plain">şundan eski
-                    <input type="number" name="olderThanDays" min="0" placeholder="gün"> gün</label>
-                  <label class="plain">şundan büyük
-                    <input type="number" name="minKb" min="0" placeholder="KB"> KB</label>
-                  <button type="submit">Filtreye uyanları sil</button>
+                  <label class="plain">{Ui.OlderThan}
+                  <input type="number" name="olderThanDays" min="0"> {Ui.DaysUnit}</label>
+                  <label class="plain">{Ui.LargerThan}
+                  <input type="number" name="minKb" min="0"> KB</label>
+                  <button type="submit">{Ui.DeleteMatching}</button>
                 </form>
                 {deleteProject}
               </div>
@@ -490,31 +506,31 @@ public static partial class DashboardEndpoints
     {
         var all = await usage.GetAllAsync(cancellationToken);
         var sb = new StringBuilder();
-        sb.Append(PanelHeader("02", "Kullanım",
-            "Her sağlayıcıya yalnızca kendi oturum bilgisiyle bağlanılır."));
+        sb.Append(PanelHeader("02", Ui.Usage,
+            Ui.UsageIntro));
 
         var claude = all[AgentKind.Claude];
         sb.Append(AgentUsage(AgentKind.Claude, claude));
         if (claude.NeedsLogin && login.Find() is not null)
-            sb.Append("""
+            sb.Append($"""
                 <form action="/dashboard/usage/claude/login" method="post" class="toolbar">
-                  <button type="submit" class="primary">Claude ile oturum aç</button>
-                  <span class="note">Claude Code, giriş sayfasını tarayıcınızda açar. Girişten sonra limitler yenilenir.</span>
+                  <button type="submit" class="primary">{Ui.SignInClaude}</button>
+                  <span class="note">{Ui.SignInHint}</span>
                 </form>
                 """);
         if (!claude.Ok || !claude.HasRows)
-            sb.Append("""
+            sb.Append($"""
                 <div class="toolbar">
-                  <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">Claude’da kullanımı görüntüle ↗</a>
-                  <span class="note">Yalnızca Desktop kullanıyorsanız Ayarlar → Kullanım bölümüne de bakabilirsiniz.</span>
+                  <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">{Ui.ViewClaudeUsage} ↗</a>
+                  <span class="note">{Ui.DesktopUsage}</span>
                 </div>
                 """);
         sb.Append(AgentUsage(AgentKind.Codex, all[AgentKind.Codex]));
 
         sb.Append($"""
             <div class="toolbar">
-              <a href="/dashboard?tab=usage"><button class="primary" type="button">↻ Yenile</button></a>
-              <span class="note">Sekme her açıldığında ve Yenile'ye basıldığında güncel kullanım çekilir.</span>
+              <a href="/dashboard?tab=usage"><button class="primary" type="button">↻ {Ui.Refresh}</button></a>
+              <span class="note">{Ui.UsageRefreshHint}</span>
             </div>
             """);
 
@@ -531,8 +547,8 @@ public static partial class DashboardEndpoints
         {
             return sb.Append("<div class=\"usage-section\">")
                 .Append($"<h3 style=\"color:{accent}\">{E(agent.Label())}</h3>")
-                .Append("<div class=\"usage-error\"><div class=\"ttl\">Limit alınamadı</div>")
-                .Append(E(snapshot.Error ?? "bilinmeyen hata"))
+                .Append($"<div class=\"usage-error\"><div class=\"ttl\">{Ui.LimitsUnavailable}</div>")
+                .Append(E(snapshot.Error ?? Ui.UnknownError))
                 .Append("</div></div>").ToString();
         }
 
@@ -543,7 +559,7 @@ public static partial class DashboardEndpoints
           .Append($"<div class=\"plan-name\" style=\"color:{accent}\">{E(agent.Label())}</div>")
           .Append($"<div class=\"plan-meta\">{meta} · {FormatDate(snapshot.FetchedAt)}</div></div>");
         if (snapshot.LimitReached)
-            sb.Append("<div style=\"color:var(--danger);font-family:var(--mono);font-size:11px\">LİMİT DOLDU</div>");
+            sb.Append($"<div style=\"color:var(--danger);font-family:var(--mono);font-size:11px\">{Ui.LimitReached}</div>");
         sb.Append("</div>");
 
         var rows = new List<(LimitRow Row, string Class)>();
@@ -563,24 +579,24 @@ public static partial class DashboardEndpoints
                 sb.Append("<div class=\"limit-row\"><div class=\"limit-name\">").Append(E(row.Label));
                 if (reset.Length > 0) sb.Append($"<span class=\"reset\">{E(reset)}</span>");
                 sb.Append("</div>").Append(Bar(row.Percent, cls))
-                  .Append($"<div class=\"limit-pct\">{row.Percent:0.#}% used</div></div>");
+                  .Append($"<div class=\"limit-pct\">{string.Format(System.Globalization.CultureInfo.CurrentUICulture, Ui.PercentUsed, row.Percent)}</div></div>");
             }
             sb.Append("</div>");
         }
 
         if (snapshot.Extra is { } extra)
         {
-            var label = extra.Used is not null ? $"Kredi {E(extra.Used)}" : "Monthly credit";
-            sb.Append("<div class=\"usage-section\"><h3>Extra usage</h3><div class=\"limit-row\">")
+            var label = extra.Used is not null ? $"{Ui.Credit} {E(extra.Used)}" : Ui.MonthlyCredit;
+            sb.Append($"<div class=\"usage-section\"><h3>{Ui.ExtraUsage}</h3><div class=\"limit-row\">")
               .Append($"<div class=\"limit-name\">{label}");
-            if (extra.Limit is not null) sb.Append($"<span class=\"reset\">limit {E(extra.Limit)}</span>");
+            if (extra.Limit is not null) sb.Append($"<span class=\"reset\">{Ui.Limit} {E(extra.Limit)}</span>");
             sb.Append("</div>").Append(Bar(extra.Percent ?? 0, "gold"))
-              .Append($"<div class=\"limit-pct\">{extra.Percent ?? 0:0.#}% used</div></div></div>");
+              .Append($"<div class=\"limit-pct\">{string.Format(System.Globalization.CultureInfo.CurrentUICulture, Ui.PercentUsed, extra.Percent ?? 0)}</div></div></div>");
         }
 
         if (!snapshot.HasRows)
         {
-            sb.Append("<div class=\"usage-error\">Yanıt biçimi tanınmadığı için limitler gösterilemiyor.</div>");
+            sb.Append($"<div class=\"usage-error\">{Ui.UsageUnknown}</div>");
         }
         return sb.ToString();
     }
@@ -593,9 +609,9 @@ public static partial class DashboardEndpoints
         var codex = agent == AgentKind.Codex;
 
         var sb = new StringBuilder();
-        sb.Append(PanelHeader("03", "Pluginler", codex
-            ? "Anahtarla aç/kapa; <code>~/.codex/config.toml</code> güncellenir. Codex ayarı açılışta okuduğu için değişiklik bir sonraki başlatmada geçerli olur."
-            : "Anahtarla aç/kapa; <code>~/.claude/settings.json</code> güncellenir."));
+        var settingsPath = codex ? "~/.codex/config.toml" : "~/.claude/settings.json";
+        sb.Append(PanelHeader("03", Ui.Plugins,
+            string.Format(codex ? Ui.CodexPluginsHint : Ui.ClaudePluginsHint, $"<code>{settingsPath}</code>")));
         sb.Append(AgentBar("plugins", agent, null));
 
         IReadOnlyList<PluginInfo> list;
@@ -605,14 +621,14 @@ public static partial class DashboardEndpoints
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return sb.Append($"<div class=\"usage-error\"><div class=\"ttl\">Hata</div>{E(e.Message)}</div>").ToString();
+            return sb.Append($"<div class=\"usage-error\"><div class=\"ttl\">{Ui.Error}</div>{E(e.Message)}</div>").ToString();
         }
 
         if (list.Count == 0)
         {
             return sb.Append(Empty(codex && !codexPlugins.IsAvailable
-                ? "~/.codex/config.toml yok"
-                : "Plugin bulunamadı")).ToString();
+                ? Ui.NoCodexConfig
+                : Ui.NoPlugins)).ToString();
         }
 
         foreach (var group in list.GroupBy(p => p.Marketplace))
@@ -637,7 +653,7 @@ public static partial class DashboardEndpoints
                       <input type="hidden" name="plugin" value="{E(plugin.Key)}">
                       <input type="hidden" name="enabled" value="{(plugin.Enabled ? "false" : "true")}">
                       <button type="submit" class="{(plugin.Enabled ? "primary" : "")}">
-                        {(plugin.Enabled ? "Açık" : "Kapalı")}
+                        {(plugin.Enabled ? Ui.Enabled : Ui.Disabled)}
                       </button>
                     </form>
                     """);
@@ -654,16 +670,15 @@ public static partial class DashboardEndpoints
     {
         var agent = query.Agent();
         var sb = new StringBuilder();
-        sb.Append(PanelHeader("04", "Cache klasörleri",
-            "Geçici klasörlerin içini boşalt. Whitelist dışı kabul edilmez."));
+        sb.Append(PanelHeader("04", Ui.CacheFolders, Ui.CacheHint));
         sb.Append(AgentBar("cache", agent, ("~/.claude", "~/.codex")));
 
         var folders = cache.List(agent);
-        if (folders.Count == 0) return sb.Append(Empty("Cache klasörü yok")).ToString();
+        if (folders.Count == 0) return sb.Append(Empty(Ui.NoCache)).ToString();
 
         var home = cache.HomeLabel(agent);
         sb.Append("<form method=\"post\" action=\"/dashboard/cache/cleanup\" ")
-          .Append("data-confirm=\"Seçili klasörlerin içi silinecek. Klasörlerin kendisi kalır.\">")
+          .Append("data-confirm=\"{E(Ui.ConfirmClearCache)}\">")
           .Append($"<input type=\"hidden\" name=\"agent\" value=\"{agent.Slug()}\">");
 
         foreach (var folder in folders)
@@ -671,11 +686,11 @@ public static partial class DashboardEndpoints
             sb.Append("<div class=\"cache-row\">")
               .Append($"<input type=\"checkbox\" name=\"folders\" value=\"{E(folder.Folder)}\">")
               .Append($"<span class=\"cname\">{E(home)}/{E(folder.Folder)}/</span>")
-              .Append($"<span class=\"cmeta\"><span class=\"sz\">{FormatKb(folder.SizeKb)}</span> · {folder.FileCount} dosya</span>")
+              .Append($"<span class=\"cmeta\"><span class=\"sz\">{FormatKb(folder.SizeKb)}</span> · {folder.FileCount} {(folder.FileCount == 1 ? Ui.FileUnit : Ui.Files)}</span>")
               .Append("</div>");
         }
 
-        sb.Append("<div class=\"toolbar\"><button class=\"danger\" type=\"submit\">Seçilenleri boşalt</button>")
+        sb.Append($"<div class=\"toolbar\"><button class=\"danger\" type=\"submit\">{Ui.ClearSelected}</button>")
           .Append("</div></form>");
         return sb.ToString();
     }
@@ -696,7 +711,7 @@ public static partial class DashboardEndpoints
 
     internal static string Trim(string? value, int max)
     {
-        if (string.IsNullOrEmpty(value)) return "(boş)";
+        if (string.IsNullOrEmpty(value)) return Ui.EmptyValue;
         return value.Length <= max ? value : value[..max] + "…";
     }
 
