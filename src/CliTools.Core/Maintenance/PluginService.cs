@@ -17,8 +17,7 @@ public sealed record PluginInfo(
     bool Enabled);
 
 /// <summary>
-/// Kurulu Claude Code pluginleri. Durum ~/.claude/settings.json icindeki
-/// enabledPlugins haritasinda; manifest bilgisi plugins/cache agacindan.
+/// Reads plugin state from enabledPlugins in ~/.claude/settings.json and metadata from plugins/cache.
 /// </summary>
 public sealed partial class PluginService(AppConfig config)
 {
@@ -44,7 +43,7 @@ public sealed partial class PluginService(AppConfig config)
             foreach (var pluginDir in Directory.EnumerateDirectories(marketplaceDir).Order(StringComparer.Ordinal))
             {
                 var pluginName = Path.GetFileName(pluginDir);
-                // Plugin surumleri ayri klasorlerde; manifest bulunan ilkini al.
+                // Versions have separate directories. Use the first one with a manifest.
                 var manifestPath = Directory.EnumerateDirectories(pluginDir)
                     .Select(v => Path.Combine(v, ".claude-plugin", "plugin.json"))
                     .FirstOrDefault(File.Exists);
@@ -54,8 +53,7 @@ public sealed partial class PluginService(AppConfig config)
                 try { manifest = JsonDocument.Parse(File.ReadAllText(manifestPath)).RootElement.Clone(); }
                 catch (Exception e) when (e is JsonException or IOException) { }
 
-                // Manifest okunamamis olabilir; o zaman kayit klasor adiyla
-                // listelenir. Kosulu her alanda tekrarlamak yerine bir kez.
+                // Fall back to the directory name if the manifest is unreadable.
                 JsonElement? m = manifest.ValueKind == JsonValueKind.Object ? manifest : null;
                 var key = $"{pluginName}@{marketplace}";
                 result.Add(new PluginInfo(
@@ -75,7 +73,7 @@ public sealed partial class PluginService(AppConfig config)
     {
         if (!PluginKeyRegex().IsMatch(pluginKey ?? ""))
             throw new UnauthorizedAccessException("gecersiz plugin anahtari");
-        // Ayarlara yazmadan once pluginin gercekten kurulu oldugunu dogrula.
+        // Verify that the plugin is installed before changing settings.
         if (!List().Any(p => p.Key == pluginKey))
             throw new FileNotFoundException(pluginKey);
 
@@ -114,10 +112,7 @@ public sealed partial class PluginService(AppConfig config)
         }
     }
 
-    /// <summary>
-    /// settings.json kullanicinin tum Claude Code ayarlarini tutuyor; once yedek,
-    /// sonra temp dosya uzerinden atomik degistirme.
-    /// </summary>
+    /// <summary>Back up all Claude Code settings before replacing the file atomically.</summary>
     private void SaveSettingsAtomic(JsonObject settings)
     {
         FileUtil.WriteAtomic(config.ClaudeSettingsPath, settings.ToJsonString(WriteOptions),

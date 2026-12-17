@@ -19,7 +19,7 @@ public static partial class PathUtil
     public static bool IsUuid(string? value)
         => !string.IsNullOrEmpty(value) && UuidRegex().IsMatch(value);
 
-    /// <summary>Codex yollari veritabaninda ve ledger'da \\?\ uzun-yol onekiyle duruyor.</summary>
+    /// <summary>Codex stores Windows paths with the extended-length prefix in its database and ledger.</summary>
     public static string StripExtended(string? path)
     {
         if (string.IsNullOrEmpty(path)) return string.Empty;
@@ -30,14 +30,13 @@ public static partial class PathUtil
         => path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path : @"\\?\" + path;
 
     /// <summary>
-    /// Claude Code'un ~/.claude/projects/ klasor adi semasi: alfanumerik olmayan
-    /// her karakter "-". Codex tarafinda da ayni sema kullaniliyor ki iki sekme
-    /// isi ayni sekilde gruplasin.
+    /// Matches the Claude Code folder convention under ~/.claude/projects/ by replacing each nonalphanumeric
+    /// character with a hyphen. Use the same key to group Codex projects.
     /// </summary>
     public static string EncodeCwd(string? cwd)
         => NonAlphanumericRegex().Replace(StripExtended(cwd), "-");
 
-    /// <summary>child gercekten parent'in altinda mi (symlink/.. sonrasi).</summary>
+    /// <summary>Checks whether the resolved child path stays under the parent.</summary>
     public static bool IsUnder(string child, string parent)
     {
         var c = Path.GetFullPath(child).TrimEnd(Path.DirectorySeparatorChar);

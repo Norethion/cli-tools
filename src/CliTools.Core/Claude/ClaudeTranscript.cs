@@ -4,13 +4,12 @@ using CliTools.Core.Util;
 
 namespace CliTools.Core.Claude;
 
-/// <summary>Claude Code transkript satirlarini panelin ortak mesaj sekline cevirir.</summary>
+/// <summary>Converts Claude Code transcript records to dashboard messages.</summary>
 public static class ClaudeTranscript
 {
     private const int BlockLimit = 4000;
 
-    // Bunlar sohbet degil, oturum meta satirlari. Panelde gosterilirse
-    // her oturumun basinda [ai-title] gibi gurultu olusur.
+    // Exclude session metadata such as ai-title from the conversation.
     private static readonly HashSet<string> SkippedTypes =
     [
         "last-prompt", "permission-mode", "summary", "compact-summary",
@@ -18,10 +17,8 @@ public static class ClaudeTranscript
     ];
 
     /// <summary>
-    /// Bu kayit panelde bir mesaj uretir mi. Onizleme sayfalanirken pencere
-    /// disindaki kayitlar icin yalnizca bu soruluyor: RenderMessage blok
-    /// listesini de kurdugu icin 11 bin mesajlik bir oturumda bes mesaj
-    /// gostermek istek basina 275 MB ayiriyordu.
+    /// Checks whether a record produces a message without allocating its blocks. The preview only renders records
+    /// on the requested page.
     /// </summary>
     public static bool IsMessage(JsonElement entry)
         => entry.GetString("type") is not { } type || !SkippedTypes.Contains(type);

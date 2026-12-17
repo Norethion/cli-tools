@@ -24,7 +24,7 @@ public class AppendSafetyTests : IDisposable
         FileUtil.AppendLines(path, ["{\"b\":2}", "{\"c\":3}"]);
 
         var bytes = File.ReadAllBytes(path);
-        // Transkriptler saf LF; araya tek bir CRLF koymak dosyayi biciminden ayirir.
+        // Preserve LF throughout the transcript, even on Windows.
         Assert.DoesNotContain("\r", Encoding.UTF8.GetString(bytes), StringComparison.Ordinal);
         Assert.Equal(["{\"a\":1}", "{\"b\":2}", "{\"c\":3}"], File.ReadAllLines(path));
     }
@@ -32,7 +32,7 @@ public class AppendSafetyTests : IDisposable
     [Fact]
     public void AppendLines_AddsTheMissingNewlineInsteadOfGluingOntoTheLastRecord()
     {
-        // Yarida kesilmis yazma: son satir sonlanmamis.
+        // Simulate an interrupted write that left the last line unterminated.
         var path = Write("{\"a\":1}\n{\"b\":2}");
 
         FileUtil.AppendLines(path, ["{\"c\":3}"]);
@@ -70,9 +70,7 @@ public class AppendSafetyTests : IDisposable
     [InlineData("crlf\r\nikinci\r\n", 2)]
     public void CountLines_MatchesReadLineSemantics(string content, int expected)
     {
-        // Sayim bayt bayt yapiliyor: ReadLine ile saymak dosyadaki her satir
-        // icin bir string uretiyordu. Cevap ayni kalmali, ozellikle dosya yeni
-        // satirla bitmedigi zaman.
+        // Block counting must match ReadLine even when the last line has no newline.
         var path = Write(content);
 
         Assert.Equal(expected, FileUtil.CountLines(path));

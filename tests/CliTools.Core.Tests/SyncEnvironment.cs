@@ -9,10 +9,8 @@ using Microsoft.Data.Sqlite;
 namespace CliTools.Core.Tests;
 
 /// <summary>
-/// Gercek dosya duzenini taklit eden gecici bir ortam: ~/.claude/projects,
-/// ~/.codex/sessions ve icinde threads tablosu olan bir state veritabani.
-/// Esitleme mantigi dosya sistemi ve sqlite uzerinde calistigi icin bu
-/// katmanlar taklit edilmeden anlamli test yazilamiyor.
+/// Temporary Claude and Codex session directories plus a SQLite state database with a threads table. Exercise the
+/// real file and database operations without touching the user's profile.
 /// </summary>
 internal sealed class SyncEnvironment : IDisposable
 {
@@ -78,15 +76,14 @@ internal sealed class SyncEnvironment : IDisposable
             command.ExecuteNonQuery();
         }
 
-        // Codex'in kendi urettigi bir import dosyasi: session_meta sablonu
-        // buradan kopyalaniyor, yoksa Claude -> Codex yonu calismaz.
+        // Supply a native Codex rollout as the session_meta template for transfers from Claude.
         WriteRollout("template-thread", @"D:\proj", "sablon", includeImportMarker: true);
 
         StateDb = new CodexStateDb(Config);
         Sync = new SyncService(Config, StateDb, new CodexWriter(Config), new ClaudeWriter(Config));
     }
 
-    /// <summary>Panelin silme yolu: uc silme dugmesi de buradan geciyor.</summary>
+    /// <summary>All three dashboard deletion actions use this path.</summary>
     public ChatDeleter Deleter => new(new ClaudeStore(Config), new CodexStore(Config, StateDb), Sync);
 
     public string ClaudeSessionPath(string project, string sessionId)
@@ -114,11 +111,10 @@ internal sealed class SyncEnvironment : IDisposable
         return path;
     }
 
-    // Raw string interpolasyonu ile kurmuyoruz: JSON'un kendi kapanis suslu
-    // parantezleri hole'lerle bitisince derleyici hangisinin ne oldugunu ayirt edemiyor.
+    // Avoid raw interpolation because JSON closing braces can collide with interpolation delimiters.
     private static string Q(string value) => JsonSerializer.Serialize(value);
 
-    /// <summary>Bir Codex thread'i ve rollout dosyasini olusturur.</summary>
+    /// <summary>Creates a Codex thread and its rollout file.</summary>
     public string WriteRollout(string threadId, string cwd, string text, bool includeImportMarker = false,
         bool register = false)
     {

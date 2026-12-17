@@ -90,7 +90,7 @@ public class CodexPluginServiceTests : IDisposable
     [Fact]
     public void List_IgnoresEnabledBelongingToAnotherTable()
     {
-        // MCP sunucusunun kendi enabled satiri plugin sanilmamali.
+        // An MCP server's enabled field belongs to the server alone.
         var list = Write("""
             [mcp_servers.demo]
             enabled = true
@@ -142,7 +142,7 @@ public class CodexPluginServiceTests : IDisposable
 
         var after = Read();
         Assert.Contains("\r\n", after, StringComparison.Ordinal);
-        // CRLF'leri cikarinca yalniz kalan hicbir LF olmamali.
+        // Removing CRLF pairs must leave no bare LF characters.
         Assert.DoesNotContain("\n", after.Replace("\r\n", ""), StringComparison.Ordinal);
     }
 
@@ -184,8 +184,7 @@ public class CodexPluginServiceTests : IDisposable
     [Fact]
     public void Toggle_RefusesSectionsOutsideThePluginsTable()
     {
-        // "windows" gecerli bir anahtar SEKLI ama [plugins.*] altinda degil;
-        // ayni dosyadaki [windows] bolumune dokunamamali.
+        // A valid key such as windows must not modify a section outside plugins.
         var service = Write(Sample);
 
         Assert.Throws<FileNotFoundException>(() => service.Toggle("windows", false));
@@ -195,8 +194,7 @@ public class CodexPluginServiceTests : IDisposable
     [Fact]
     public void Toggle_WorksForASectionWrittenWithoutAMarketplace()
     {
-        // Elle duzenlenmis config'de [plugins.ad] biciminde olabiliyor; once
-        // desen "@" zorunlu tuttugu icin listede gorunup butonu hata veriyordu.
+        // A manually edited [plugins.name] entry without @marketplace must support toggling as well as listing.
         var service = Write("""
             [plugins.yerel]
             enabled = true

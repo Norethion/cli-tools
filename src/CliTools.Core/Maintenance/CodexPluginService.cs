@@ -4,27 +4,20 @@ using CliTools.Core.Config;
 namespace CliTools.Core.Maintenance;
 
 /// <summary>
-/// Codex pluginleri. Claude'un aksine yerelde manifest agaci yok; tek kaynak
-/// <c>~/.codex/config.toml</c> icindeki <c>[plugins."ad@marketplace"]</c>
-/// bolumleri. Bu yuzden listede surum ve aciklama tasinmaz, ad ve durum var.
-///
-/// Dosyayi ayristirip yeniden yazmiyoruz: ayni dosya model, sandbox ve MCP
-/// sunucu ayarlarini da tutuyor, bir TOML kutuphanesinden gecirmek yorumlari,
-/// tirnak stilini ve siralamayi bozardi. Yalnizca ilgili "enabled" satirini
-/// degistiriyoruz, geri kalan bayt bayt ayni kaliyor.
+/// Reads Codex plugin names and states from <c>[plugins."name@marketplace"]</c> sections in
+/// <c>~/.codex/config.toml</c>. Only edit the enabled line so model, sandbox and MCP settings retain their exact
+/// formatting, comments and order.
 /// </summary>
 public sealed partial class CodexPluginService(AppConfig config)
 {
-    // [plugins."ad@market"] ve tirnaksiz [plugins.ad] biciminin ikisi de gecerli.
+    // Accept both [plugins."name@market"] and unquoted [plugins.name] sections.
     [GeneratedRegex(@"^\s*\[plugins\.(?:""(?<quoted>[^""]+)""|(?<bare>[^\].""]+))\]\s*$")]
     private static partial Regex SectionRegex();
 
     [GeneratedRegex(@"^(?<prefix>\s*enabled\s*=\s*)(?<value>true|false)(?<suffix>\s*(?:#.*)?)$")]
     private static partial Regex EnabledRegex();
 
-    // "@marketplace" istege bagli: config.toml elle duzenlenmisse bolum
-    // [plugins.ad] biciminde olabiliyor. Once desen @ zorunlu tuttugu icin
-    // boyle bir plugin listede gorunuyor ama butonu hata veriyordu.
+    // Hand-edited plugin sections may omit @marketplace. Use the same rule for listing and toggling.
     [GeneratedRegex(@"^[A-Za-z0-9._\-]+(@[A-Za-z0-9._\-]+)?$")]
     private static partial Regex PluginKeyRegex();
 
@@ -49,12 +42,10 @@ public sealed partial class CodexPluginService(AppConfig config)
             throw new FileNotFoundException(config.CodexConfigPath);
 
         var text = File.ReadAllText(config.CodexConfigPath);
-        // Satir sonunu koruyoruz: dosya CRLF ise LF'e cevirmek tum satirlari
-        // degismis gosterir ve kullanicinin yedegiyle karsilastirmasini zorlastirir.
+        // Preserve the original line endings to keep backup comparisons useful.
         var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
-        // Split sondaki satir sonundan bos bir eleman uretir; sonda tekrar
-        // eklenecegi icin simdilik cikariyoruz.
+        // Split adds an empty entry for a final newline. Restore that newline when writing.
         var endedWithNewline = lines.Count > 0 && lines[^1].Length == 0;
         if (endedWithNewline) lines.RemoveAt(lines.Count - 1);
 
@@ -70,8 +61,7 @@ public sealed partial class CodexPluginService(AppConfig config)
         }
         else
         {
-            // Bolum var ama enabled yazmiyor (Codex varsayilani acik sayiyor);
-            // basligin hemen altina ekliyoruz.
+            // If enabled is absent, Codex defaults to true. Insert the explicit setting below the header.
             lines.Insert(section.HeaderLine + 1, "enabled = " + value);
         }
 
@@ -94,10 +84,8 @@ public sealed partial class CodexPluginService(AppConfig config)
     private sealed record Section(string Key, int HeaderLine, int? EnabledLine, bool Enabled);
 
     /// <summary>
-    /// Dosyadaki plugin bolumleri. Bir bolum, kendisinden sonraki ilk koseli
-    /// parantezli basliga kadar surer; ic ice tablolar (orn.
-    /// <c>[plugins."x".env]</c>) ayri baslik sayilir ve icindeki enabled
-    /// ust bolume yazilmaz.
+    /// Enumerates plugin sections up to the next table header. A nested table such as <c>[plugins."x".env]</c>
+    /// owns its own enabled setting.
     /// </summary>
     private static IEnumerable<Section> Sections(IReadOnlyList<string> lines)
     {
@@ -135,7 +123,7 @@ public sealed partial class CodexPluginService(AppConfig config)
         if (key is not null) yield return Build(key, headerLine, enabledLine, enabled);
     }
 
-    // Deger yazmayan bir bolum Codex tarafinda acik kabul ediliyor.
+    // Codex enables plugins by default when the setting is absent.
     private static Section Build(string key, int headerLine, int? enabledLine, bool enabled)
         => new(key, headerLine, enabledLine, enabledLine is null || enabled);
 
@@ -147,10 +135,7 @@ public sealed partial class CodexPluginService(AppConfig config)
         return new PluginInfo(key, name, marketplace, null, null, null, enabled);
     }
 
-    /// <summary>
-    /// config.toml kullanicinin tum Codex ayarlarini tutuyor; once yedek, sonra
-    /// gecici dosya uzerinden atomik degistirme.
-    /// </summary>
+    /// <summary>Back up the full Codex configuration before replacing it atomically via a temporary file.</summary>
     private void SaveAtomic(string content)
         => Util.FileUtil.WriteAtomic(config.CodexConfigPath, content, backup: true);
 }

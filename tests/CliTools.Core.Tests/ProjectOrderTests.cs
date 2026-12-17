@@ -13,8 +13,7 @@ public class ProjectOrderTests
     [Fact]
     public void Sort_PutsProjectsInTheSameRelativeOrderOnBothSides()
     {
-        // Ayni iki proje, iki tarafta ters kronolojiyle. Ortak damgalar
-        // olmasaydi listeler birbirinin tersi cikardi.
+        // Reverse local timestamps for the same two projects to verify shared ordering.
         var claudeSide = new[] { Project("a", 1), Project("b", 9) };
         var codexSide = new[] { Project("a", 10), Project("b", 2) };
         var stamps = new[] { Stamp("a", 1), Stamp("b", 9), Stamp("a", 10), Stamp("b", 2) };
@@ -29,8 +28,7 @@ public class ProjectOrderTests
     [Fact]
     public void Sort_MatchesNamesRegardlessOfDriveLetterCase()
     {
-        // Claude klasoru "d--" ile, Codex kaydi "D--" ile olusturmus olabilir;
-        // ayni proje ayni sirayi almali.
+        // Encoded drive letters may differ in case while representing the same project.
         var projects = new[] { Project("d--proj", 1), Project("other", 5) };
         var stamps = new[] { Stamp("D--PROJ", 20), Stamp("other", 5) };
 
@@ -70,11 +68,11 @@ public class ProjectOrderTests
     [Fact]
     public void Display_UpperCasesTheDriveLetterSoBothSidesMatch()
     {
-        // Claude "D:\", Codex ayni dizini "d:\" olarak kaydetmis olabiliyor.
+        // Clients can use different drive letter casing for the same path.
         Assert.Equal(
             Project("d--x-gold", 1, @"D:\x\Gold").Display,
             Project("d--x-gold", 1, @"d:\x\Gold").Display);
-        // UNC yolu bozulmamali.
+        // Preserve UNC paths.
         Assert.Equal(@"\\sunucu\pay", Project("--sunucu-pay", 1, @"\\sunucu\pay").Display);
     }
 }

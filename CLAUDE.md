@@ -5,13 +5,15 @@
 CliTools is a local dashboard for the **Claude Code** and **Codex** data that already sits on this machine.
 It lists, searches, previews and deletes their chat sessions, shows subscription limits for both, manages their plugins, empties their cache folders, and synchronises chats between the two CLIs in both directions.
 
-.NET 10, ASP.NET Core minimal API, server-rendered HTML and a per-user Windows tray app on `http://localhost:5098`.
+.NET 10, ASP.NET Core minimal API, server-rendered HTML and a per-user Windows tray app on `http://localhost:5098` by default.
+If the port is busy, the tray app tries the next local port until one is available.
 There is no client-side framework and no database of its own: every screen is built from files the two CLIs write, plus one sync-state JSON.
 
-The code comments, the README, the panel's user-facing strings, commit messages and PR text are Turkish.
-`CLAUDE.md` and `AGENTS.md` are the English exception.
+Write code comments, developer documentation, build output, commits, PRs and release notes in English.
+Keep the dashboard and tray text in Turkish.
 Keep `CLAUDE.md` and `AGENTS.md` byte-for-byte identical and in English.
-`README.md` is Turkish and `README.en.md` is its English translation, and both must be kept in sync.
+`README.md` is the English project page and `README.tr.md` is the Turkish translation.
+Keep both versions in sync.
 
 ## Map
 
@@ -54,9 +56,10 @@ Tests get a full temporary `~/.claude` + `~/.codex` layout from `SyncEnvironment
 
 Work on a short-lived branch from `main` and open a PR to `main` without an assignee.
 The Windows workflow tests and packages pull requests targeting `main` and pushes to `main`.
+It also installs and upgrades the package on a clean GitHub-hosted Windows runner.
 The owner merges PRs with a regular merge commit, without auto-merge, squash or rebase-merge.
 Pushing a new `vX.Y.Z` tag publishes the tested installer and checksum to GitHub Releases.
-Commit messages and PR text are Turkish.
+Use English for commit messages, PR titles, descriptions and review comments.
 A commit message is a title line, one blank line, then `*` bullets.
 Never add AI or tool signature lines.
 
@@ -67,7 +70,8 @@ Never include a user profile, local credentials, sync state, logs or an existing
 
 **Core holds the rules, Web draws them.**
 The web tests exercise the local browser session against a temporary profile.
-Choosing an agent (`agent == Codex ? codex : claude`) and building the Turkish message shown to the user are presentation and belong at the web edge; deciding what gets deleted or transferred does not.
+Choose the agent (`agent == Codex ? codex : claude`) and format UI messages in Web.
+Keep deletion and transfer decisions in Core.
 
 **The panel mirrors what each CLI itself shows, not the raw filesystem.**
 Codex rows need a non-empty preview and must not have a structured `subagent` source; the panel and sync engine use the same visibility rule.

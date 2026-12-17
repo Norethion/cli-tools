@@ -7,14 +7,6 @@ using CliTools.Core.Util;
 
 namespace CliTools.Core.Usage;
 
-/// <summary>
-/// Abonelik limitleri, her iki CLI'in kendi sakladigi token ile.
-///
-/// claude.ai web arayuzu CloudFlare bot korumasi arkasinda; eskiden bu yuzden
-/// bir Chrome eklentisi gerekiyordu. Ama iki CLI'in konustugu API host'lari
-/// duz bearer token kabul ediyor, yani ayni sorulari buradan da sorabiliyoruz.
-/// Token okunur, asla diske yazilmaz.
-/// </summary>
 public sealed class UsageService(AppConfig config, IHttpClientFactory httpClientFactory)
 {
     private const string ClaudeUsageUrl = "https://api.anthropic.com/api/oauth/usage";
@@ -23,127 +15,96 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
     public async Task<IReadOnlyDictionary<AgentKind, UsageSnapshot>> GetAllAsync(
         CancellationToken cancellationToken = default)
     {
-        var result = new Dictionary<AgentKind, UsageSnapshot>
+        var claude = GetAsync(AgentKind.Claude, cancellationToken);
+        var codex = GetAsync(AgentKind.Codex, cancellationToken);
+        return new Dictionary<AgentKind, UsageSnapshot>
         {
-            [AgentKind.Claude] = await GetAsync(AgentKind.Claude, cancellationToken),
-            [AgentKind.Codex] = await GetAsync(AgentKind.Codex, cancellationToken),
+            [AgentKind.Claude] = await claude,
+            [AgentKind.Codex] = await codex,
         };
-        return result;
     }
 
-    /// <summary>Her sekme acilisinda ve manuel yenilemede guncel limitleri ceker.</summary>
-    public Task<UsageSnapshot> GetAsync(AgentKind agent, CancellationToken cancellationToken = default)
-        => agent == AgentKind.Codex
-            ? FetchCodexAsync(cancellationToken)
-            : FetchClaudeAsync(cancellationToken);
-
-    private async Task<UsageSnapshot> FetchClaudeAsync(CancellationToken cancellationToken)
+    public async Task<UsageSnapshot> GetAsync(AgentKind agent, CancellationToken cancellationToken = default)
     {
-        if (!File.Exists(config.ClaudeCredentialsPath))
-            return UsageSnapshot.Failed($"{config.ClaudeCredentialsPath} yok - `claude` ile giris yap");
-
-        string? token, plan;
+        var claude = agent == AgentKind.Claude;
+        var path = claude ? config.ClaudeCredentialsPath : config.CodexAuthPath;
+        var login = UsageSnapshot.Failed(claude
+            ? "Claude Code oturumu gerekli. Aynı Windows hesabındaki VS Code eklentisinden giriş yapıp Yenile’ye basabilirsiniz."
+            : "Codex oturumu gerekli. Codex hesabınıza giriş yapıp Yenile’ye basın.") with { NeedsLogin = true };
+        string? rejected = null;
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(config.ClaudeCredentialsPath));
-            var oauth = doc.RootElement.GetObject("claudeAiOauth");
-            token = oauth?.GetString("accessToken");
-            plan = oauth?.GetString("subscriptionType");
+            while (true)
+            {
+                if (!File.Exists(path)) return login;
+                string? token, plan, accountId;
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var doc = JsonDocument.Parse(stream))
+                {
+                    var data = doc.RootElement.GetObject(claude ? "claudeAiOauth" : "tokens");
+                    token = data?.GetString(claude ? "accessToken" : "access_token");
+                    plan = claude ? data?.GetString("subscriptionType") : null;
+                    accountId = claude ? null : data?.GetString("account_id");
+                }
+                if (string.IsNullOrEmpty(token) || token == rejected) return login;
+                if (!ValidHeader(token) || (!string.IsNullOrEmpty(accountId) && !ValidHeader(accountId)))
+                    return UsageSnapshot.Failed("Oturum bilgisi geçersiz.");
+
+                using var request = new HttpRequestMessage(HttpMethod.Get, claude ? ClaudeUsageUrl : CodexUsageUrl);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                if (claude) request.Headers.Add("anthropic-beta", "oauth-2025-04-20");
+                else if (!string.IsNullOrEmpty(accountId)) request.Headers.Add("chatgpt-account-id", accountId);
+
+                var client = httpClientFactory.CreateClient("usage");
+                using var response = await client.SendAsync(request, cancellationToken);
+                if (response.StatusCode == HttpStatusCode.Unauthorized)
+                {
+                    // Retry once only if the client refreshed the token during our request.
+                    if (rejected is not null) return login;
+                    rejected = token;
+                    continue;
+                }
+                if (response.StatusCode == HttpStatusCode.Forbidden)
+                    return UsageSnapshot.Failed("Sağlayıcı bu hesapla limit sorgusuna izin vermedi.");
+                if (!response.IsSuccessStatusCode)
+                    return UsageSnapshot.Failed($"Limit sorgusu başarısız oldu (HTTP {(int)response.StatusCode}).");
+
+                using var body = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(cancellationToken));
+                return claude
+                    ? ParseClaude(body.RootElement, plan) with { Email = ReadClaudeAccount() }
+                    : ParseCodex(body.RootElement);
+            }
         }
-        // UnauthorizedAccessException IOException'dan turemiyor; filtrede
-        // olmayinca cagriya kadar cikip arka plan isini dusuruyordu.
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            return UsageSnapshot.Failed($"credentials okunamadi: {e.Message}");
+            return UsageSnapshot.Failed("Sağlayıcıya ulaşılamadı. Tekrar deneyin.");
         }
-        if (string.IsNullOrEmpty(token))
-            return UsageSnapshot.Failed("accessToken yok - `claude` ile giris yap");
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, ClaudeUsageUrl);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Headers.Add("anthropic-beta", "oauth-2025-04-20");
-
-        var (root, error) = await SendAsync(request, "claude", cancellationToken);
-        if (error is not null) return UsageSnapshot.Failed(error);
-
-        return ParseClaude(root!.Value, plan) with { Email = ReadClaudeAccount() };
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException
+                                      or InvalidOperationException or FormatException or ArgumentOutOfRangeException)
+        {
+            return UsageSnapshot.Failed("Oturum veya kullanım bilgisi okunamadı.");
+        }
     }
 
-    /// <summary>
-    /// Oturum acilan Claude hesabi. Kullanim endpoint'i hesap bilgisi
-    /// dondurmedigi icin (Codex'inki donduruyor) ~/.claude.json'daki
-    /// oauthAccount kaydindan okunuyor. Okunamazsa panel plan ve kaynagi
-    /// gostermeye devam eder.
-    /// </summary>
+    private static bool ValidHeader(string value) =>
+        value.Length <= 16384 && value.All(c => char.IsAsciiLetterOrDigit(c) || "-._~+/=".Contains(c));
+
     private string? ReadClaudeAccount()
     {
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(config.ClaudeAccountPath));
+            using var file = File.OpenRead(config.ClaudeAccountPath);
+            using var doc = JsonDocument.Parse(file);
             return doc.RootElement.GetObject("oauthAccount")?.GetString("emailAddress");
         }
-        catch (Exception e) when (e is JsonException or IOException
-                                      or FileNotFoundException or DirectoryNotFoundException
-                                      or UnauthorizedAccessException)
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             return null;
         }
     }
 
-    private async Task<UsageSnapshot> FetchCodexAsync(CancellationToken cancellationToken)
-    {
-        if (!File.Exists(config.CodexAuthPath))
-            return UsageSnapshot.Failed($"{config.CodexAuthPath} yok - `codex login` calistir");
-
-        string? access, accountId;
-        try
-        {
-            using var doc = JsonDocument.Parse(File.ReadAllText(config.CodexAuthPath));
-            var tokens = doc.RootElement.GetObject("tokens");
-            access = tokens?.GetString("access_token");
-            accountId = tokens?.GetString("account_id");
-        }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
-        {
-            return UsageSnapshot.Failed($"auth.json okunamadi: {e.Message}");
-        }
-        if (string.IsNullOrEmpty(access))
-            return UsageSnapshot.Failed("access_token yok - `codex login` calistir");
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, CodexUsageUrl);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access);
-        if (!string.IsNullOrEmpty(accountId)) request.Headers.Add("chatgpt-account-id", accountId);
-
-        var (root, error) = await SendAsync(request, "codex", cancellationToken);
-        if (error is not null) return UsageSnapshot.Failed(error);
-
-        return ParseCodex(root!.Value);
-    }
-
-    private async Task<(JsonElement? Root, string? Error)> SendAsync(
-        HttpRequestMessage request, string agent, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var client = httpClientFactory.CreateClient("usage");
-            using var response = await client.SendAsync(request, cancellationToken);
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                return (null, $"Token suresi dolmus - bir `{agent}` komutu calistir, CLI yeniler");
-            if (!response.IsSuccessStatusCode)
-                return (null, $"HTTP {(int)response.StatusCode}");
-
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
-            return (JsonDocument.Parse(body).RootElement.Clone(), null);
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException)
-        {
-            return (null, $"{e.GetType().Name}: {e.Message}");
-        }
-    }
-
     /// <summary>
-    /// Cevapta hem duz anahtarlar (five_hour, seven_day...) hem yeni `limits`
-    /// dizisi var. Duz olanlar daha kararli, onlari okuyoruz.
+    /// Prefer the stable top-level fields such as five_hour and seven_day over the newer limits array.
     /// </summary>
     internal static UsageSnapshot ParseClaude(JsonElement root, string? plan)
     {
@@ -179,7 +140,7 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
             Windows = windows,
             Extra = extra,
             FetchedAt = DateTimeOffset.UtcNow,
-            Source = "claude CLI token",
+            Source = "Claude Code",
             Plan = plan,
         };
     }
@@ -190,8 +151,7 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
         var primary = rateLimit?.GetObject("primary_window");
         var secondary = rateLimit?.GetObject("secondary_window");
 
-        // Codex bir ya da iki kayan pencere bildiriyor. Kisa olan Claude'un
-        // "current session" satirina karsilik geliyor, onu yukari aliyoruz.
+        // Show the shorter of the two Codex windows in the same position as the Claude session limit.
         LimitRow? current = null;
         var windows = new List<LimitRow>();
         if (secondary is { } sec)
@@ -229,7 +189,7 @@ public sealed class UsageService(AppConfig config, IHttpClientFactory httpClient
             Windows = windows,
             Extra = credits,
             FetchedAt = DateTimeOffset.UtcNow,
-            Source = "codex CLI token",
+            Source = "Codex",
             Plan = root.GetString("plan_type"),
             Email = root.GetString("email"),
             LimitReached = rateLimit?.TryGetProperty("limit_reached", out var reached) == true &&

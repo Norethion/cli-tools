@@ -5,15 +5,13 @@ using CliTools.Core.Sync;
 
 namespace CliTools.Core.Maintenance;
 
-/// <summary>Silinecek oturum. Codex tarafinda proje adi kullanilmaz.</summary>
+/// <summary>A session selected for deletion. Codex ignores the project name.</summary>
 public readonly record struct SessionRef(string Project, string Uuid);
 
 public sealed record ChatDeleteResult(int Deleted, long FreedKb, int Peers, IReadOnlyList<string> Errors);
 
 /// <summary>
-/// Sohbet silmenin tek yolu. Panelin uc yolu da (secim, proje, filtre) buradan
-/// gecer; once yalnizca tek oturum yolu karsi taraftaki esi soruyordu, en genis
-/// etkili iki yol sessizce yarim is yapiyordu.
+/// Handles deletion by selection, project and filter so all three paths can also remove paired sessions.
 /// </summary>
 public sealed class ChatDeleter(ClaudeStore claude, CodexStore codex, SyncService sync)
 {
@@ -21,9 +19,7 @@ public sealed class ChatDeleter(ClaudeStore claude, CodexStore codex, SyncServic
     {
         if (sessions.Count == 0) throw new InvalidOperationException("Silinecek sohbet yok");
 
-        // Es haritasi dongunun disinda kuruluyor: her oturum icin ayri sormak
-        // ayni 200 KB'lik durum dosyasini oturum sayisi kadar ayristiriyordu ve
-        // asil silme (0,08 ms) yaninda bu tek basina isin %99'u oluyordu.
+        // Build the pair map once per batch to avoid parsing the state file for each session.
         var mates = alsoPeer ? sync.Counterparts(agent) : null;
 
         var deleted = 0;
@@ -34,10 +30,8 @@ public sealed class ChatDeleter(ClaudeStore claude, CodexStore codex, SyncServic
 
         foreach (var (project, uuid) in sessions)
         {
-            // Esi ONCE bakiyoruz: kayit silinen tarafin yolunu da tasiyor,
-            // sonra sormak gereksiz yere kirilgan olurdu. Dosyasi kalmamis es
-            // yok sayilir; silmeye kalkmak (Codex'te CLI cagrisi) yalnizca
-            // kullaniciya anlamsiz bir hata satiri yazdirirdi.
+            // Look up the partner before deleting the source path. Skip missing files to avoid spurious errors
+            // from the Codex CLI.
             var mate = mates?.GetValueOrDefault(uuid) is { Exists: true } found ? found : null;
             try
             {
@@ -51,13 +45,13 @@ public sealed class ChatDeleter(ClaudeStore claude, CodexStore codex, SyncServic
                                           or UnauthorizedAccessException or FileNotFoundException
                                           or DirectoryNotFoundException or TimeoutException)
             {
-                // Bir sohbetin silinememesi kalanlari iptal etmemeli.
+                // Continue the batch after an individual deletion fails.
                 errors.Add(e.Message);
                 continue;
             }
 
-            // Es secilmemis olsa bile eslesmeyi soruyoruz: karsi taraf daha once
-            // silinmis olabilir ve o olu satiri baska hicbir sey toplamiyor.
+            // Check the pair even when keeping the other side. If that file is gone, the stale pair can be
+            // removed.
             forget.Add(uuid);
             if (mate is null) continue;
             if (DeletePeer(mate) is { } peerError) errors.Add(peerError);
@@ -69,8 +63,8 @@ public sealed class ChatDeleter(ClaudeStore claude, CodexStore codex, SyncServic
     }
 
     /// <summary>
-    /// Karsi taraftaki esi siler; basarisizsa hata metnini, basariliysa null
-    /// doner. Hatasi asil silmeyi gecersiz kilmamali: bu tarafki zaten gitti.
+    /// Deletes a paired session and returns an error message on failure or null on success. A failure here does
+    /// not undo the original deletion.
     /// </summary>
     private string? DeletePeer(SyncCounterpart mate)
     {
@@ -82,8 +76,7 @@ public sealed class ChatDeleter(ClaudeStore claude, CodexStore codex, SyncServic
             }
             else
             {
-                // Claude tarafinda silme proje klasoru istiyor; kayittaki yolun
-                // ust klasoru zaten o.
+                // Claude requires a project folder. The parent of the stored session path provides it.
                 var peerProject = Path.GetFileName(Path.GetDirectoryName(mate.Path)) ?? "";
                 claude.DeleteSession(peerProject, mate.NativeId);
             }

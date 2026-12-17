@@ -7,16 +7,9 @@ using CliTools.Core.Util;
 namespace CliTools.Core.Sync;
 
 /// <summary>
-/// Iki taraftaki dosyaya gomulen tarafsiz kimlik.
-///
-/// Kimligi icerikten turetmek (eski yontem) kararsizdi: thread id ilk mesajin
-/// zaman damgasina bagliydi, sohbet fork'lanip damga kayinca yeni id uretiliyor
-/// ve eski kayit oksuz kaliyordu. Bu gercek veride dort kez yasandi. Artik
-/// kimlik bir kez uretilip HER IKI dosyaya yaziliyor, oradan okunuyor.
-///
-/// Iki CLI'in da tanimadigi satiri/alani tolere ettigi canli olarak dogrulandi:
-/// Claude ozel bir satir turuyle, Codex hem session_meta icindeki fazladan
-/// alanla hem ozel satir turuyle sorunsuz devam ediyor.
+/// Embeds one stable conversation ID in both files. Forks can change timestamps and invalidate IDs derived from
+/// content. Claude accepts a custom record, and Codex accepts both a custom record and an extra session_meta
+/// field.
 /// </summary>
 public static class ConversationLink
 {
@@ -26,11 +19,11 @@ public static class ConversationLink
 
     private const string IdPrefix = "cv_";
 
-    /// <summary>Yeni bir tarafsiz kimlik. Icerikten turetilmez, bir kez uretilir.</summary>
+    /// <summary>Generates a new ID independent of the conversation content.</summary>
     public static string NewId()
         => IdPrefix + Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
 
-    /// <summary>Eski, icerik-turetimli eslesmeleri goce sokarken kullanilan sabit kimlik.</summary>
+    /// <summary>Stable ID for migrating legacy pairs based on content.</summary>
     public static string DeterministicId(string seed)
         => IdPrefix + DeterministicUuid.V4("clitools-conversation:" + seed).Replace("-", "")[..24];
 
@@ -38,10 +31,8 @@ public static class ConversationLink
         => id is { Length: > 3 } && id.StartsWith(IdPrefix, StringComparison.Ordinal);
 
     /// <summary>
-    /// Claude transkriptine yazilan baglanti satiri.
-    /// <paramref name="createdByUs"/> ayrimi kritik: dosyayi biz mi urettik,
-    /// yoksa kullanicinin kendi dosyasina kimlik mi ekledik. "Aktarilanlari
-    /// kaldir" yalnizca ilkini silebilir.
+    /// Creates a Claude link record. Only files marked by <paramref name="createdByUs"/> can be removed as
+    /// transfers.
     /// </summary>
     public static string ClaudeLine(string conversationId, string sessionId, string peerId,
         bool createdByUs)
@@ -54,7 +45,7 @@ public static class ConversationLink
             ["created"] = createdByUs,
         }.ToJsonString(Jsonl.Compact);
 
-    /// <summary>Codex rollout'una yazilan baglanti satiri.</summary>
+    /// <summary>Creates a link record for a Codex rollout.</summary>
     public static string CodexLine(string conversationId, string peerId, string timestampIso,
         bool createdByUs)
         => new JsonObject
@@ -70,17 +61,8 @@ public static class ConversationLink
         }.ToJsonString(Jsonl.Compact);
 
     /// <summary>
-    /// Baglanti satiri adaylari: dosyanin ilk bes ve son bes "clitools"
-    /// satiri, bu sirayla.
-    ///
-    /// Satir urettigimiz dosyalarda BASTA, kullanicinin kendi dosyasina
-    /// sonradan ekledigimizde SONDA duruyor (mevcut satirlarin arasina
-    /// girmemek icin), o yuzden iki uca da bakiyoruz.
-    ///
-    /// Iki okuyucu da buradan geciyor. Ayri yazildiklarinda "bas" tanimlari
-    /// sessizce ayrismisti: biri dosyanin ilk bes satirini sayiyordu, digeri
-    /// ilk bes clitools satirini. Ayni dosya icin biri kimligi bulup digeri
-    /// created bayragini bulamayabiliyordu.
+    /// Reads the first and last five clitools records in order. New files start with a link, while existing files
+    /// receive it at the end. Both ID and ownership lookups must inspect the same candidates.
     /// </summary>
     private static List<string> LinkLines(string path)
     {
@@ -102,7 +84,7 @@ public static class ConversationLink
         return head;
     }
 
-    /// <summary>Kimligi dosyadan okur; yoksa null.</summary>
+    /// <summary>Reads the embedded ID or returns null when absent.</summary>
     public static string? Read(string path, AgentKind agent)
     {
         foreach (var line in LinkLines(path))
@@ -123,16 +105,14 @@ public static class ConversationLink
     }
 
     /// <summary>
-    /// Kullanicinin kendi dosyasina kimligi ekler. Basa yazmak tum dosyayi
-    /// yeniden yazmayi gerektirirdi; JSONL'de satir sirasi bu kayit icin
-    /// onemli olmadigindan sona ekliyoruz. Iki CLI de tanimadigi satiri
-    /// yok sayiyor (canli olarak dogrulandi).
+    /// Appends a link to a user's file without rewriting the transcript. Both clients ignore unfamiliar record
+    /// types.
     /// </summary>
     public static bool AppendTo(string path, AgentKind agent, string conversationId,
         string nativeId, string peerId, string timestampIso)
     {
         if (Read(path, agent) is not null) return false;
-        // Kullanicinin kendi dosyasi: created=false, silinemez.
+        // Mark user-owned files as created=false so transfer cleanup preserves them.
         var line = agent == AgentKind.Codex
             ? CodexLine(conversationId, peerId, timestampIso, createdByUs: false)
             : ClaudeLine(conversationId, nativeId, peerId, createdByUs: false);
@@ -148,8 +128,7 @@ public static class ConversationLink
     }
 
     /// <summary>
-    /// Dosyayi bu arac mi uretti? Kullanicinin kendi dosyasina sonradan kimlik
-    /// eklemis olabiliriz; oradaki isaret created=false tasir ve dosya silinemez.
+    /// Checks whether CliTools created the file. An existing user file with an appended link has created=false.
     /// </summary>
     public static bool WasCreatedByUs(string path, AgentKind agent)
     {

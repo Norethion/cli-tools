@@ -34,6 +34,8 @@ public static class ConfigLoader
             ListenUrl = LocalUrl(Get("LISTEN_URL", "http://localhost:5098")),
             UserProfile = userProfile,
             ClaudeHome = claudeHome,
+            // Selecting the VS Code login directory must not change which chats sync or deletion affects.
+            ClaudeConfigDir = Get("CLAUDE_HOME", Get("CLAUDE_CONFIG_DIR", claudeHome)),
             CodexHome = codexHome,
             CodexCliPath = Get("CODEX_CLI_PATH", "codex.cmd"),
             SyncStatePath = Get("SYNC_STATE_PATH", Path.Combine(userProfile, ".clitools-sync.json")),

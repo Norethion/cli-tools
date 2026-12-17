@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace CliTools.Core.Codex;
 
-/// <summary>~/.codex/state_N.sqlite icindeki threads satiri.</summary>
+/// <summary>A row in the threads table of ~/.codex/state_N.sqlite.</summary>
 public sealed record CodexThread
 {
     public required string Id { get; init; }
@@ -35,12 +35,8 @@ public sealed record CodexThread
     public long BestTimestampMs => RecencyAtMs != 0 ? RecencyAtMs : UpdatedAtMs;
 
     /// <summary>
-    /// Bos onizlemeler ve kaynakta subagent isareti tasiyan kayitlar
-    /// insan sohbeti degil; miras alinmis bir onizleme de bu isareti gecersiz kilmaz.
-    ///
-    /// Kural burada duruyor cunku hem panel hem esitleme motoru ayni cevabi
-    /// vermek zorunda: iki kopya kalirsa motor, panelin gostermedigi
-    /// thread'ler icin ayna uretir.
+    /// Excludes empty previews and structured subagent sources, even if a subagent inherits a preview. Sync uses
+    /// the same rule to avoid copying threads hidden by the dashboard.
     /// </summary>
     public bool IsVisible
     {

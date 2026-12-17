@@ -9,24 +9,19 @@ public sealed record CacheFolder(string Folder, long SizeKb, int FileCount);
 public sealed record CleanupResult(IReadOnlyList<string> Cleaned, int DeletedFiles, long FreedKb);
 
 /// <summary>
-/// Buyuyen gecici klasorleri bosaltir. Whitelist disindaki hicbir ad kabul
-/// edilmez; silme her zaman klasorun ICINI temizler, klasorun kendisi kalir.
+/// Clears the contents of allowlisted cache directories while preserving the directories themselves.
 /// </summary>
 public sealed class CacheService(AppConfig config)
 {
-    // Oturum kimligiyle bolunen klasorler ayni listeden geliyor: silme yolu
-    // (ClaudeStore.SideArtifacts) da onlari hedefliyor ve iki liste elle
-    // yazildiginda birbirinden habersiz degisebiliyordu. Buradan bosaltmak
-    // klasorun TAMAMINI siler, yani yasayan oturumlarin gecmisini de; sohbet
-    // silmenin yerine gecmez.
+    // Share the list of session directories with ClaudeStore.SideArtifacts. Clearing an entire cache also
+    // removes history for active sessions.
     public static readonly IReadOnlySet<string> ClaudeWhitelist = new HashSet<string>([
         "cache", "image-cache", "paste-cache", "shell-snapshots",
         "todos", "telemetry", "debug", "downloads", "ide", "backups",
         .. Claude.ClaudeStore.SessionScopedFolders,
     ]);
 
-    // ~/.codex/.tmp bilerek yok: en buyuk klasor olmasina ragmen plugin ve
-    // marketplace staging agacini tutuyor, atilabilir veri degil.
+    // Keep ~/.codex/.tmp intact because it contains plugin and marketplace staging data.
     public static readonly IReadOnlySet<string> CodexWhitelist = new HashSet<string>
     {
         "cache", "tmp", "attachments", "generated_images", "dictation-history",

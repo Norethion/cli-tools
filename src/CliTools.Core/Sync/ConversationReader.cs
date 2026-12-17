@@ -6,9 +6,8 @@ using CliTools.Core.Util;
 namespace CliTools.Core.Sync;
 
 /// <summary>
-/// Iki tarafin dosyalarini ortak <see cref="Conversation"/> sekline cevirir.
-/// Eski ayristiricilardan farki: tool cagrisi ve SONUCU ayri bloklar olarak
-/// korunuyor, duz metne indirgenmiyor.
+/// Converts both formats to a shared <see cref="Conversation"/> while preserving tool calls and results as
+/// separate blocks.
 /// </summary>
 public static partial class ConversationReader
 {
@@ -34,9 +33,8 @@ public static partial class ConversationReader
     private static partial System.Text.RegularExpressions.Regex ExtraBlankLines();
 
     /// <summary>
-    /// Enjekte edilen baglami at, kullanicinin gercekten yazdigi metni birak.
-    /// Slash komutlari <c>&lt;command-name&gt;/login&lt;/command-name&gt;</c> gibi
-    /// XML olarak kaydediliyor, bunlari sade komut satirina indiriyoruz.
+    /// Strip injected context and convert XML commands such as
+    /// <c>&lt;command-name&gt;/login&lt;/command-name&gt;</c> to plain slash commands.
     /// </summary>
     public static string CleanUserText(string text)
     {
@@ -50,7 +48,7 @@ public static partial class ConversationReader
         return text.Trim();
     }
 
-    // ---------------------------------------------------------------- Claude
+    // Claude
 
     public static Conversation ReadClaude(string path)
     {
@@ -81,15 +79,14 @@ public static partial class ConversationReader
                 model ??= message.GetString("model");
                 var blocks = ReadClaudeAssistant(message, entry.GetString("clitoolsOriginalToolInput"));
                 if (blocks.Count == 0) continue;
-                if (turns.Count == 0) continue; // basi bos asistan cikisi
+                if (turns.Count == 0) continue; // Ignore assistant output before the first user turn.
                 turns[^1].Assistant.AddRange(blocks);
                 turns[^1].EndTs = ts;
                 continue;
             }
 
-            // Kullanici mesaji SADECE tool sonuclarindan olusuyorsa bu yeni bir
-            // tur degil, ayni turun devami. Claude formati tool sonuclarini
-            // user rolunde tasiyor; yeni tur sayarsak sohbet ikiye bolunur.
+            // Claude stores tool results under the user role. A message containing only results continues the
+            // current turn.
             var (userText, results) = ReadClaudeUser(message);
             if (results.Count > 0 && string.IsNullOrEmpty(userText))
             {
@@ -155,8 +152,7 @@ public static partial class ConversationReader
                 case "image":
                     blocks.Add(new TurnBlock(TurnBlockKind.Text, "[image]"));
                     break;
-                // thinking bilerek atlaniyor: metni her zaman bos, akil yurutme
-                // imzali/sifreli alanda ve karsi tarafa tasinamiyor.
+                // Skip thinking blocks because the signed or encrypted reasoning cannot be transferred.
             }
         }
         return blocks;
@@ -197,7 +193,7 @@ public static partial class ConversationReader
     }
 
 
-    // ----------------------------------------------------------------- Codex
+    // Codex
 
     public static Conversation ReadCodex(string path, CodexThread? thread = null)
     {

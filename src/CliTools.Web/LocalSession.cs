@@ -37,7 +37,7 @@ internal sealed class LocalSession
                 return;
             }
 
-            // Tarayıcı, başka bir porttan veya siteden gönderilen formun kaynağını değiştiremez.
+            // Browsers supply the Origin header, including the source port, for form submissions.
             if (!HttpMethods.IsGet(request.Method) &&
                 !string.Equals(request.Headers.Origin.ToString(), $"http://{request.Host}", StringComparison.OrdinalIgnoreCase))
             {
@@ -69,7 +69,7 @@ internal sealed class LocalSession
         });
     }
 
-    // Bağlantının # bölümü HTTP isteğine, sunucu günlüklerine veya yönlendirme adresine girmez.
+    // The URL fragment stays out of HTTP requests, server logs and redirect targets.
     private const string LaunchPage = """
         <!doctype html><html lang="tr"><meta charset="utf-8"><title>CliTools</title>
         <p>Paneli açmak için CliTools kısayolunu kullanın.</p>

@@ -8,6 +8,7 @@ public sealed record UsageSnapshot
 {
     public required bool Ok { get; init; }
     public string? Error { get; init; }
+    public bool NeedsLogin { get; init; }
     public LimitRow? CurrentSession { get; init; }
     public IReadOnlyList<LimitRow> Windows { get; init; } = [];
     public ExtraUsage? Extra { get; init; }

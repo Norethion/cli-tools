@@ -6,8 +6,8 @@ using CliTools.Core.Util;
 namespace CliTools.Core.Tests;
 
 /// <summary>
-/// Yazicinin urettigini okuyucu ayni imzayla geri okumali. Ileri sarma
-/// tamamen buna dayaniyor: imza korunmazsa her kosuda sahte cakisma cikar.
+/// Verify that a write and read preserve signatures so the next fast-forward check cannot report a false
+/// conflict.
 /// </summary>
 public class WriterRoundTripTests
 {
@@ -163,8 +163,7 @@ public class WriterRoundTripTests
     [Fact]
     public void BothWritersFromTheSameSource_ProduceMatchingSignatures()
     {
-        // Ayni sohbet iki tarafa yazildiginda iki dosya da ayni imzayi vermeli,
-        // yoksa ilk kosuda cakisma sanilir.
+        // Both writers must produce matching signatures for the same conversation.
         using var env = new SyncEnvironment();
         var source = Sample(AgentKind.Claude, ToolTurn(1_786_000_000_000));
         var id = ConversationLink.NewId();
@@ -218,7 +217,7 @@ public class WriterRoundTripTests
         var reread = ConversationReader.ReadClaude(created.Path);
         Assert.Equal(extended.Signatures, reread.Signatures);
 
-        // parentUuid zinciri kopmamali: her mesajin ebeveyni bir onceki olmali.
+        // Each message must point to the previous one through parentUuid.
         var uuids = new List<string>();
         var parents = new List<string?>();
         foreach (var entry in CliTools.Core.Util.Jsonl.Read(created.Path))
@@ -245,7 +244,7 @@ public class WriterRoundTripTests
 
         Assert.All(turn.Assistant, b => Assert.Equal(TurnBlockKind.Text, b.Kind));
         Assert.Contains(turn.Assistant, b => b.Text.Contains("[tool] exec: df -h"));
-        // Kisa mod sadakati dusurdugu icin imza kaynaktan farkli olmali.
+        // Compact mode drops details and should produce a different signature.
         Assert.NotEqual(source.Signatures, reread.Signatures);
     }
 
@@ -259,7 +258,7 @@ public class WriterRoundTripTests
             "4031c28c-ea64-44c4-a7f9-4de0f651b3aa", "2.1.232", TransferWidth.Full);
         var text = File.ReadAllText(claude.Path);
 
-        // Eslesmeyen bir cagri hedef tarafta sessizce dusuruluyor; id'ler tutmali.
+        // The destination drops unmatched calls, so call and result IDs must match.
         var call = ExtractAfter(text, "\"tool_use\",\"id\":\"");
         var result = ExtractAfter(text, "\"tool_use_id\":\"");
         Assert.False(string.IsNullOrEmpty(call));

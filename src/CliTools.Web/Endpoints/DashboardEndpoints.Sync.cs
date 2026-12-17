@@ -9,8 +9,8 @@ public static partial class DashboardEndpoints
     private const int PreviewRowLimit = 200;
 
     /// <summary>
-    /// Sayfa iskeleti. Iki tarafi da ayristiran her sey (karolar dahil)
-    /// onizlemeden geliyor: sayfa hemen aciliyor, tarama bir kez yapiliyor.
+    /// Renders the page shell immediately. The preview computes everything that requires scanning both clients,
+    /// including the counters.
     /// </summary>
     private static string RenderSyncShell(Query query)
     {
@@ -18,17 +18,14 @@ public static partial class DashboardEndpoints
         sb.Append(PanelHeader("05", "Sohbet eşitleme",
             "İki yönlü eşitleme. Bir taraf ilerlediyse yeni turlar diğerine eklenir; ikisi de ayrıştıysa çakışma bildirilir."));
 
-        // Karolar onizlemenin icinde: degerleri ayni taramadan geliyor ve
-        // burada uretmek ayni iki tarafli taramayi sayfa basina IKI kez
-        // yaptiriyordu.
+        // Render counters in the preview to reuse its scan of both clients.
         sb.Append(SyncForm(query));
-        // $$ ile: JS suslu parantez dolu, enterpolasyon {{ }} ister.
+        // Double dollar signs allow JavaScript braces while reserving double braces for interpolation.
         sb.Append($$"""
             <div id="syncPreview" class="loading">Karşılaştırılıyor, iki taraftaki dosyalar taranıyor</div>
             <script>
-            // Onizleme outerHTML ile yerlestiriliyor; oyle eklenen <script>
-            // etiketleri CALISMAZ. Secim kodu ortak (Html.initRowSelection),
-            // tablo geldikten sonra elle baglaniyor.
+            // Scripts inserted through outerHTML do not execute. Bind the shared row selection handler after
+            // inserting the preview.
             fetch({{Js(PreviewUrl(query))}})
               .then(r => r.text())
               .then(function (html) {
@@ -37,8 +34,7 @@ public static partial class DashboardEndpoints
               })
               .catch(function (e) {
                 document.getElementById("syncPreview").textContent = "Önizleme alınamadı: " + e;
-                // Tablo gelmediyse secim de yok. Uygula'yi acik birakmak
-                // "hicbiri secili degil" halini "hepsini isle"ye cevirirdi.
+                // Disable Apply until the table arrives. Otherwise a missing selection would process every row.
                 var btn = document.querySelector("[data-select-apply]");
                 if (btn) { btn.disabled = true; btn.textContent = "Uygula (önizleme yok)"; }
               });
@@ -58,7 +54,7 @@ public static partial class DashboardEndpoints
 
     private static string Js(string value) => System.Text.Json.JsonSerializer.Serialize(value);
 
-    /// <summary>Onizleme her zaman kuru calisma: ne olacagini gormeden yazmiyoruz.</summary>
+    /// <summary>Always run the preview without writing.</summary>
     private static string RenderSyncPreview(SyncService sync, Query query)
     {
         var sb = new StringBuilder();
@@ -100,10 +96,8 @@ public static partial class DashboardEndpoints
             return sb.Append("</div>").ToString();
         }
 
-        // Satir kutulari Uygula formunun DISINDA duruyor (onizleme sonradan
-        // yukleniyor); form="syncApply" ile o forma baglaniyorlar. Gizli
-        // "selection" alani sunucuya "tabloda secim yapildi" der: alan yoksa
-        // (tablo hic yuklenmediyse) eski davranis, hepsi islenir.
+        // Link the external checkboxes to syncApply with the form attribute. The hidden selection field
+        // distinguishes an empty selection from a missing table.
         sb.Append("<input type=\"hidden\" name=\"selection\" value=\"1\" form=\"syncApply\">")
           .Append("<div class=\"table-wrap\"><table class=\"sync\"><colgroup>")
           .Append("<col style=\"width:38px\"><col style=\"width:150px\"><col style=\"width:74px\">")
@@ -123,7 +117,7 @@ public static partial class DashboardEndpoints
                 MergeVerdict.RestoreCodexName or MergeVerdict.RestoreClaudeName => "AD ONARIMI",
                 _ => "İLERİ SAR",
             };
-            // Ilk Claude kopyasinda da kaynak Codex dosyasina eslesme kimligi eklenir.
+            // The first copy to Claude also writes the pairing ID to the Codex source file.
             var codexWrite = toCodex || isNew ? " data-codex-write" : "";
             var arrow = item.Direction is null
                 ? "-"
@@ -144,8 +138,7 @@ public static partial class DashboardEndpoints
 
         if (report.Items.Count > PreviewRowLimit)
         {
-            // Gorunmeyen satirlarin kutusu da yok, dolayisiyla secilemezler.
-            // Bunu sessizce yapmak "hepsi islendi" izlenimi verirdi.
+            // Hidden rows have no checkboxes. Explain the limit so users know which rows can be processed.
             sb.Append($"<p class=\"note\">Toplam {report.Items.Count} aktarım planlandı, tabloda ")
               .Append($"ilk {PreviewRowLimit} tanesi gösteriliyor. Yalnızca gösterilenler seçilebilir ")
               .Append("ve işlenir; kalanlar için bunları uygulayıp önizlemeyi yenile.</p>");
@@ -301,7 +294,7 @@ public static partial class DashboardEndpoints
             </p>
             """;
 
-    /// <summary>Uzerine gelince aciklama gosteren sayac parcasi.</summary>
+    /// <summary>Counter with a tooltip.</summary>
     private static string Hint(string text, string title)
         => $"<span class=\"hint\" title=\"{E(title)}\">{E(text)}</span>";
 

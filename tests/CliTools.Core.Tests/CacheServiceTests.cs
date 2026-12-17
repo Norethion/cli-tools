@@ -63,7 +63,7 @@ public class CacheServiceTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_config.CodexHome, "cache"));
         File.WriteAllText(Path.Combine(_config.CodexHome, "cache", "x"), "abc");
-        Directory.CreateDirectory(Path.Combine(_config.CodexHome, "sessions")); // whitelist disi
+        Directory.CreateDirectory(Path.Combine(_config.CodexHome, "sessions")); // Outside the allowlist.
 
         var folders = _cache.List(AgentKind.Codex);
 

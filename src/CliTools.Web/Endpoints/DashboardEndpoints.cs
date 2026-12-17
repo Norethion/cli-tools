@@ -11,16 +11,13 @@ using static CliTools.Web.Endpoints.Html;
 namespace CliTools.Web.Endpoints;
 
 /// <summary>
-/// Bes sekmeli yerel panel. Sunucu tarafinda render edilir; aksiyonlar POST +
-/// redirect, yani tarayicida hicbir uygulama durumu tutulmaz.
-/// LISTEN_URL localhost oldugu icin disariya kapalidir.
+/// Server-rendered dashboard with five tabs. Bind to loopback and redirect after state-changing requests.
 /// </summary>
 public static partial class DashboardEndpoints
 {
     public static void MapDashboardEndpoints(this WebApplication app)
     {
-        // /favicon.ico da ayni SVG'yi doner: tarayicilar link etiketini gormeden
-        // once o yolu deniyor ve aksi halde her acilista 404 log'a dusuyor.
+        // Serve the same SVG at /favicon.ico for browsers that request it before reading the link tag.
         var favicon = Results.Text(Favicon.Svg, Favicon.ContentType);
         app.MapGet("/favicon.svg", () => favicon);
         app.MapGet("/favicon.ico", () => favicon);
@@ -29,13 +26,13 @@ public static partial class DashboardEndpoints
 
         app.MapGet("/dashboard", async (HttpContext http, ClaudeStore claudeStore,
             CodexStore codexStore, CacheService cache, PluginService plugins,
-            CodexPluginService codexPlugins, UsageService usage, SyncService sync) =>
+            CodexPluginService codexPlugins, UsageService usage, ClaudeLogin login, SyncService sync) =>
         {
             var query = new Query(http);
             var tab = query.Text("tab") ?? "chats";
             var body = tab switch
             {
-                "usage" => await RenderUsageAsync(usage, http.RequestAborted),
+                "usage" => await RenderUsageAsync(usage, login, http.RequestAborted),
                 "plugins" => RenderPlugins(plugins, codexPlugins, query),
                 "cache" => RenderCache(cache, query),
                 "sync" => RenderSyncShell(query),
@@ -46,35 +43,29 @@ public static partial class DashboardEndpoints
                 "text/html; charset=utf-8");
         });
 
-        // Onizlemenin sonraki mesaj sayfasi. Ilk sayfa sayfayla birlikte
-        // geliyor, gerisi kaydirdikca buradan.
+        // The initial response includes the first page. Fetch subsequent pages as the user scrolls.
         app.MapGet("/dashboard/chats/messages",
             (HttpContext http, ClaudeStore claudeStore, CodexStore codexStore) =>
             Results.Content(RenderMessagePage(claudeStore, codexStore, new Query(http)),
                 "text/html; charset=utf-8"));
 
-        // Onizleme iki tarafin tum dosyalarini hash'liyor; sayfa iskeleti hemen
-        // gitsin diye ayri bir parca olarak sonradan cekiliyor.
+        // Load the sync preview separately so scanning both clients cannot delay the page shell.
         app.MapGet("/dashboard/sync/preview", (HttpContext http, SyncService sync) =>
             Results.Content(RenderSyncPreview(sync, new Query(http)), "text/html; charset=utf-8"));
 
         MapActions(app);
     }
 
-    // ---------------------------------------------------------------- 01 chats
+    // 01 Chats
 
-    /// <summary>
-    /// Sohbetler sekmesini cizerken her sutuna gereken ortak girdiler. Ayri
-    /// parametreler olarak tasinsa sutun imzalari alti gecerdi.
-    /// </summary>
+    /// <summary>Shared inputs for the three columns in the chats tab.</summary>
     private sealed record ChatsView(
         AgentKind Agent,
         string? Search,
         IReadOnlyDictionary<string, SyncCounterpart> Counterparts,
         Func<string?, string?, string> Link)
     {
-        /// <summary>Aksiyon formlarinin ortak gizli alanlari: bu uclu eksik
-        /// kalirsa islem sonrasi filtre sifirlaniyor.</summary>
+        /// <summary>Keep all three hidden fields to preserve the current filter after a form submission.</summary>
         public string Fields(string? project)
         {
             var sb = new StringBuilder($"<input type=\"hidden\" name=\"agent\" value=\"{Agent.Slug()}\">");
@@ -93,13 +84,11 @@ public static partial class DashboardEndpoints
         var session = query.Text("session");
         var search = query.Text("q")?.Trim();
 
-        // Aciklama satiri yok: bu sekme ekrani tamamen dolduruyor ve o satir
-        // ucu ucuna sigan uc sutundan yer caliyor.
+        // Reserve the available height for the three chat columns.
         var sb = new StringBuilder();
         sb.Append(PanelHeader("01", "Sohbetler"));
 
-        // Proje ve oturum baglantilari arama terimini tasimali; aksi halde
-        // listeden bir sey secmek filtreyi sifirliyor.
+        // Carry the search term through project and session links to preserve the current filter.
         string Link(string? forProject, string? forSession)
         {
             var link = new StringBuilder($"/dashboard?tab=chats&amp;agent={agent.Slug()}");
@@ -118,8 +107,7 @@ public static partial class DashboardEndpoints
         try
         {
             projects = codex ? codexStore.ListProjects() : claudeStore.ListProjects();
-            // Bu tarafin damgalari elimizdeki listede zaten var; yalnizca KARSI
-            // taraf sorgulaniyor.
+            // This list already has local timestamps. Query only the other client.
             projects = ProjectOrder.Sort(projects, projects
                 .Select(p => new ProjectStamp(p.Name, p.Latest))
                 .Concat(OtherSideStamps(codex, claudeStore, codexStore)));
@@ -130,10 +118,8 @@ public static partial class DashboardEndpoints
                 .ToString();
         }
 
-        // Secili proje silinmis olabilir; sessizce ilk projeye dusmek yerine
-        // bos birakiyoruz ki kullanici ne sectigini bilsin. Eslesme harf
-        // buyuklugune duyarsiz: ayni dizin "D:\..." veya "d:\..." olarak
-        // kaydedilmis olabiliyor ve iki yazim da ayni projeyi gostermeli.
+        // Match Windows paths case-insensitively. Leave a deleted selection empty rather than silently selecting
+        // another project.
         var activeProject = projects.FirstOrDefault(
             p => string.Equals(p.Name, project, StringComparison.OrdinalIgnoreCase));
 
@@ -145,7 +131,7 @@ public static partial class DashboardEndpoints
             return list;
         }
 
-        // Oturum basligi da tum projelerde aranir; secili proje listede kalir.
+        // Search titles across all projects and keep the selected project visible.
         IReadOnlyList<ProjectInfo> matched;
         try
         {
@@ -172,9 +158,7 @@ public static partial class DashboardEndpoints
     }
 
     /// <summary>
-    /// Oturumlarin karsi taraftaki esleri; silme onayinda kullaniliyor.
-    /// Esitleme durumu okunamiyorsa liste yine cizilir, yalnizca onay
-    /// penceresi ek secenek gostermez.
+    /// If sync state is unreadable, keep the chat list available and omit the paired deletion option.
     /// </summary>
     private static IReadOnlyDictionary<string, SyncCounterpart> Counterparts(
         SyncService sync, AgentKind agent)
@@ -184,13 +168,8 @@ public static partial class DashboardEndpoints
     }
 
     /// <summary>
-    /// Siralama iki tarafin son kullanim zamanlarindan cikarilir; sekme
-    /// degistirdiginde proje listesi ayni sirada kalsin diye. Burasi yalnizca
-    /// KARSI tarafi okur, bu tarafinki cagirandaki listede hazir.
-    ///
-    /// Siralama gorunum meselesi oldugu icin karsi taraftaki bir hata (kilitli
-    /// veritabani, silinmis klasor) sayfayi dusurmemeli; damga gelmezse liste
-    /// kendi zaman damgasina gore siralanir ve sekme calismaya devam eder.
+    /// Reads activity from the other client to order projects consistently across tabs. Fall back to local
+    /// timestamps when a database is locked or a directory is missing.
     /// </summary>
     private static IReadOnlyList<ProjectStamp> OtherSideStamps(
         bool codexTab, ClaudeStore claudeStore, CodexStore codexStore)
@@ -290,8 +269,7 @@ public static partial class DashboardEndpoints
             var sizeKb = s.SizeKb + s.SubagentSizeKb;
             var volume = s.LineCount is { } lines ? $"{lines} satır" : $"{FormatTokens(s.Tokens)} tok";
             var href = link(project.Name, s.Uuid);
-            // Esi olan satir isaretleniyor: onay penceresi kacinin karsi
-            // tarafta karsiligi oldugunu secime gore yaziyor.
+            // Mark paired rows so the confirmation dialog can count selected sessions with partners.
             var peer = view.Counterparts.GetValueOrDefault(s.Uuid) is { Exists: true } ? " data-peer" : "";
 
             sb.Append($"<div class=\"session-card{cls}\" data-select-item><div class=\"top\">")
@@ -313,17 +291,14 @@ public static partial class DashboardEndpoints
         return sb.Append("</div>").ToString();
     }
 
-    /// <summary>Ilk acilista gosterilen mesaj sayisi.</summary>
+    /// <summary>Messages shown when the preview opens.</summary>
     private const int PreviewFirstPage = 5;
 
-    /// <summary>Kaydirdikca eklenen sayfa buyuklugu.</summary>
+    /// <summary>Messages loaded per additional page.</summary>
     private const int PreviewPageSize = 20;
 
     /// <summary>
-    /// Onizleme sutunu. Bir oturum 3000'den fazla mesaj tasiyabiliyor; hepsini
-    /// birden basmak 2 MB'lik bir sayfa ve o kadar DOM demek, tarayici bunu
-    /// saniyelerce cizmeye calisiyordu. Ilk sayfa hemen geliyor, gerisi asagi
-    /// indikce yukleniyor.
+    /// Renders the first page immediately and loads the rest on scroll to avoid building thousands of DOM nodes.
     /// </summary>
     private static string MessageColumn(AgentKind agent, ClaudeStore claudeStore, CodexStore codexStore,
         ProjectInfo? project, string? session)
@@ -347,8 +322,7 @@ public static partial class DashboardEndpoints
 
         if (transcript.Total == 0) sb.Append(Empty("İçerik yok"));
 
-        // Alt-ajan ozeti mesaj degil, oturum hakkinda bilgi: sayfalanan
-        // listenin sonuna degil basina konuyor.
+        // Place the subagent summary before the paginated messages because it describes the whole session.
         if (transcript.Subagents.Count > 0)
         {
             sb.Append($"<div class=\"msg system\"><div class=\"role\">subagents ({transcript.Subagents.Count})</div>")
@@ -358,17 +332,14 @@ public static partial class DashboardEndpoints
               .Append("</div></div>");
         }
 
-        // from = 0: bu ILK sayfa. PreviewFirstPage'i gecmek sonraki sayfanin
-        // baslangicini 10'a itiyor ve arada kalan mesajlari atlatiyordu.
+        // Start at zero so the next page begins immediately after the first batch.
         sb.Append(MessagesHtml(transcript, 0, new PreviewRef(agent.Slug(), project.Name, session)));
         return sb.Append("</div>").ToString();
     }
 
     /// <summary>
-    /// Onizlemenin bir sayfasi. Iki cagiran da buradan geciyor: dagitim ve
-    /// hata filtresi ayri yazildiginda ILK sayfa DirectoryNotFoundException
-    /// hatasini yakalamiyordu, yani silinmis bir projenin onizlemesi 500
-    /// donduruyordu.
+    /// Loads preview pages through the same error handling so a deleted project cannot cause a server error on
+    /// the first page.
     /// </summary>
     private static SessionTranscript ReadPage(AgentKind agent, ClaudeStore claudeStore,
         CodexStore codexStore, string project, string session, int from, int take)
@@ -379,10 +350,10 @@ public static partial class DashboardEndpoints
     private static bool IsReadFailure(Exception e) => e is IOException or FileNotFoundException
         or UnauthorizedAccessException or DirectoryNotFoundException;
 
-    /// <summary>Sonraki sayfayi cekmek icin gereken kimlik.</summary>
+    /// <summary>Identifier needed to request the next page.</summary>
     private sealed record PreviewRef(string Agent, string Project, string Session);
 
-    /// <summary>Kaydirdikca istenen mesaj sayfasi.</summary>
+    /// <summary>Loads a page of messages as the user scrolls.</summary>
     private static string RenderMessagePage(ClaudeStore claudeStore, CodexStore codexStore, Query query)
     {
         var agent = query.Agent();
@@ -449,16 +420,12 @@ public static partial class DashboardEndpoints
         _ => $"<div class=\"content\">{E(block.Text)}</div>",
     };
 
-    /// <summary>Onaydaki "eslerini de sil" kutusunun form alan adi.</summary>
+    /// <summary>Form field for the option to delete paired sessions.</summary>
     internal const string PeerField = "alsoPeer";
 
     /// <summary>
-    /// Secili oturumlari silen form. Kutular listede, form burada: HTML'in
-    /// form="chatsDelete" ozniteligi ikisini birlestiriyor, boylece kartlar
-    /// formun icinde olmak zorunda kalmiyor.
-    ///
-    /// Onay metni secime gore JS tarafinda dolduruluyor ({n} secili, {p} esi
-    /// olan); sunucu yalnizca sablonu veriyor.
+    /// Links the list checkboxes to chatsDelete via the form attribute. JavaScript fills the confirmation
+    /// template with the selected count {n} and paired count {p}.
     /// </summary>
     private static string DeleteSelectedForm(ChatsView view, ProjectInfo project)
         => $"""
@@ -476,11 +443,8 @@ public static partial class DashboardEndpoints
 
     private static string BulkToolbar(ChatsView view, ProjectInfo? project)
     {
-        // Toplu yollarin etkisi tek tek silmeden cok daha genis; hem uyari
-        // hem es secenegi burada da olmali, yoksa sessizlik "burada esi olan
-        // yok" diye okunur. Kacini saymiyoruz: bunun icin projedeki her
-        // oturumu listelemek gerekirdi ve uyarinin degeri sayida degil,
-        // mekanizmayi soylemesinde.
+        // Bulk deletion needs the same warning and partner option. Avoid scanning the entire project just to
+        // count partners.
         var hasPeers = view.Counterparts.Count > 0;
         var peerNote = hasPeers
             ? " Eşi olan sohbetler bir sonraki eşitlemede karşı taraftan geri gelir."
@@ -490,9 +454,7 @@ public static partial class DashboardEndpoints
               $" data-confirm-option-name=\"{PeerField}\""
             : "";
 
-        // Yalnizca SOHBETLER siliniyor: klasorun kendisi, memory/ agaci,
-        // sessions-index.json ve cakisma yedekleri yerinde kaliyor. Butonun
-        // metni de bunu soylemeli, "projeyi sil" fazlasini vaat ediyordu.
+        // Delete chats only. Preserve the project folder, memory/, sessions-index.json and conflict backups.
         var deleteProject = project is null ? "" : $"""
             <form method="post" action="/dashboard/project/delete"
                   data-confirm="{E("Bu projedeki TÜM sohbetler silinecek. Geri alınamaz. "
@@ -502,9 +464,7 @@ public static partial class DashboardEndpoints
             </form>
             """;
 
-        // Asil islem (secilenleri sil) solda, proje capindaki yikici olanlar
-        // sagda: hepsi tek sirada yan yana dururken hangisinin ne kadar genis
-        // etkili oldugu okunmuyordu.
+        // Separate actions on selected sessions from destructive actions that affect the entire project.
         return $"""
             <div class="toolbar">
               {(project is null ? "" : DeleteSelectedForm(view, project))}
@@ -524,16 +484,31 @@ public static partial class DashboardEndpoints
             """;
     }
 
-    // ---------------------------------------------------------------- 02 usage
+    // 02 Usage
 
-    private static async Task<string> RenderUsageAsync(UsageService usage, CancellationToken cancellationToken)
+    private static async Task<string> RenderUsageAsync(UsageService usage, ClaudeLogin login, CancellationToken cancellationToken)
     {
         var all = await usage.GetAllAsync(cancellationToken);
         var sb = new StringBuilder();
         sb.Append(PanelHeader("02", "Kullanım",
-            "Claude ve Codex abonelik limitleri. Her iki CLI'ın kendi token'ıyla, doğrudan yerelden."));
+            "Her sağlayıcıya yalnızca kendi oturum bilgisiyle bağlanılır."));
 
-        sb.Append(AgentUsage(AgentKind.Claude, all[AgentKind.Claude]));
+        var claude = all[AgentKind.Claude];
+        sb.Append(AgentUsage(AgentKind.Claude, claude));
+        if (claude.NeedsLogin && login.Find() is not null)
+            sb.Append("""
+                <form action="/dashboard/usage/claude/login" method="post" class="toolbar">
+                  <button type="submit" class="primary">Claude ile oturum aç</button>
+                  <span class="note">Claude Code, giriş sayfasını tarayıcınızda açar. Girişten sonra limitler yenilenir.</span>
+                </form>
+                """);
+        if (!claude.Ok || !claude.HasRows)
+            sb.Append("""
+                <div class="toolbar">
+                  <a href="https://claude.ai/settings/usage" target="_blank" rel="noopener noreferrer">Claude’da kullanımı görüntüle ↗</a>
+                  <span class="note">Yalnızca Desktop kullanıyorsanız Ayarlar → Kullanım bölümüne de bakabilirsiniz.</span>
+                </div>
+                """);
         sb.Append(AgentUsage(AgentKind.Codex, all[AgentKind.Codex]));
 
         sb.Append($"""
@@ -610,7 +585,7 @@ public static partial class DashboardEndpoints
         return sb.ToString();
     }
 
-    // -------------------------------------------------------------- 03 plugins
+    // 03 Plugins
 
     private static string RenderPlugins(PluginService plugins, CodexPluginService codexPlugins, Query query)
     {
@@ -652,8 +627,7 @@ public static partial class DashboardEndpoints
                 sb.Append("<div class=\"pmeta\">");
                 if (!string.IsNullOrEmpty(plugin.Version)) sb.Append($"<span>v{E(plugin.Version)}</span>");
                 if (!string.IsNullOrEmpty(plugin.Author)) sb.Append($"<span>{E(plugin.Author)}</span>");
-                // Codex tarafinda yerel manifest yok; kimlik olarak anahtari
-                // gosteriyoruz ki hangi kaydin degistigi belli olsun.
+                // Show the Codex plugin key because no local manifest identifies the entry.
                 if (codex) sb.Append($"<span>{E(plugin.Key)}</span>");
                 sb.Append("</div></div>");
 
@@ -674,7 +648,7 @@ public static partial class DashboardEndpoints
         return sb.ToString();
     }
 
-    // ---------------------------------------------------------------- 04 cache
+    // 04 Cache
 
     private static string RenderCache(CacheService cache, Query query)
     {
@@ -706,7 +680,7 @@ public static partial class DashboardEndpoints
         return sb.ToString();
     }
 
-    // ----------------------------------------------------------------- helpers
+    // Helpers
 
     private static string AgentBar(string tab, AgentKind current, (string Claude, string Codex)? labels)
     {

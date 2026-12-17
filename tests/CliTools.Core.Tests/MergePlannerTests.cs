@@ -37,7 +37,7 @@ public class MergePlannerTests
     [Fact]
     public void ClaudeAhead_FastForwardsOnlyTheNewTurns()
     {
-        // S1: kaynakta devam edildi, aynaya sadece yeni turlar eklenmeli.
+        // S1. Only append turns added to the source.
         var plan = MergePlanner.Plan(Sig("a", "b", "c", "d"), Sig("a", "b"));
 
         Assert.Equal(MergeVerdict.ForwardToCodex, plan.Verdict);
@@ -48,7 +48,7 @@ public class MergePlannerTests
     [Fact]
     public void CodexAhead_FastForwardsBackToClaude()
     {
-        // S2: aynanin kendisinde devam edildi. Eski model bunu ezerdi.
+        // S2. Continuing the transferred copy must preserve that work.
         var plan = MergePlanner.Plan(Sig("a", "b"), Sig("a", "b", "c"));
 
         Assert.Equal(MergeVerdict.ForwardToClaude, plan.Verdict);
@@ -58,7 +58,7 @@ public class MergePlannerTests
     [Fact]
     public void BothSidesDiverged_IsConflict()
     {
-        // S3: gercek cakisma. Hicbir sey yazilmamali.
+        // S3. A true conflict must leave both sides untouched.
         var plan = MergePlanner.Plan(Sig("a", "b", "x"), Sig("a", "b", "y"));
 
         Assert.Equal(MergeVerdict.Conflict, plan.Verdict);
@@ -79,8 +79,8 @@ public class MergePlannerTests
     [Fact]
     public void DivergenceWithDifferentLengths_IsConflictNotFastForward()
     {
-        // Ortak onek var ama iki taraf da onekten sonra kendi yoluna gitmis:
-        // uzun tarafi "ileride" saymak kisa taraftaki isi silerdi.
+        // Both histories diverge after the common prefix. Preferring the longer history would discard work on
+        // the shorter side.
         var plan = MergePlanner.Plan(Sig("a", "x", "y", "z"), Sig("a", "q"));
 
         Assert.Equal(MergeVerdict.Conflict, plan.Verdict);
@@ -108,7 +108,7 @@ public class MergePlannerTests
         { Key = "c|x" };
 
     [Theory]
-    // Ilk aktarimda da yon bellidir: karsiligi olmayan taraf yazilacak taraftir.
+    // On initial transfer, the missing side determines the destination.
     [InlineData(3, 0, SyncDirection.ClaudeToCodex)]
     [InlineData(0, 3, SyncDirection.CodexToClaude)]
     public void FirstTransfer_KnowsWhichWayItGoes(int claude, int codex, SyncDirection expected)
@@ -140,15 +140,14 @@ public class MergePlannerTests
     [Fact]
     public void ForwardingTwiceInARow_ConvergesInsteadOfLooping()
     {
-        // Echo korumasinin yerini watermark aldi: ileri sarma uygulandiktan
-        // sonra iki taraf esitlenir ve bir sonraki kosuda is kalmaz.
+        // Advancing the shared turn count after a fast-forward should leave the next run with no work.
         var claude = new List<string> { "a", "b", "c" };
         var codex = new List<string> { "a" };
 
         var first = MergePlanner.Plan(claude, codex);
         Assert.Equal(MergeVerdict.ForwardToCodex, first.Verdict);
 
-        // Ileri sarmayi uygula
+        // Apply the fast-forward.
         codex.AddRange(claude.Skip(first.CommonTurns));
 
         Assert.Equal(MergeVerdict.InSync, MergePlanner.Plan(claude, codex).Verdict);

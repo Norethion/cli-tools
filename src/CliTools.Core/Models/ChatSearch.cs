@@ -1,6 +1,6 @@
 namespace CliTools.Core.Models;
 
-/// <summary>Proje adinin yaninda tum projelerdeki oturumlari da arar.</summary>
+/// <summary>Searches session titles across all projects as well as project names.</summary>
 public static class ChatSearch
 {
     public static IReadOnlyList<ProjectInfo> FilterProjects(IReadOnlyList<ProjectInfo> projects,

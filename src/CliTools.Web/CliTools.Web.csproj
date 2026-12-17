@@ -10,6 +10,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>CliTools.Web</RootNamespace>
     <AssemblyName>CliTools</AssemblyName>
+    <DefineConstants Condition="'$(GITHUB_REPOSITORY)' == 'Norethion/cli-tools' and '$(GITHUB_REF_TYPE)' == 'tag'">$(DefineConstants);OFFICIAL_RELEASE</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />

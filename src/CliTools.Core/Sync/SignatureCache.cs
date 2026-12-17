@@ -21,11 +21,7 @@ public sealed class CachedFile
 }
 
 /// <summary>
-/// Dosya basina tur imzalarini onbellekler.
-///
-/// Ileri sarma iki taraftaki TUM dosyalari ayristirmayi gerektiriyor; 400 Claude
-/// oturumu ve 300 rollout icin bu her onizlemede saniyeler suruyordu. Dosya
-/// degismediyse (mtime + boyut ayni) yeniden ayristirmiyoruz.
+/// Caches turn signatures by file size and modification time to avoid parsing every transcript on each preview.
 /// </summary>
 public sealed class SignatureCache(string path)
 {
@@ -38,14 +34,12 @@ public sealed class SignatureCache(string path)
         if (!File.Exists(path)) return;
         try
         {
-            // Deserialize VARSAYILAN (harf duyarli) karsilastiriciyla sozluk
-            // uretiyor; dogrudan atamak yol karsilastirmasini sessizce harf
-            // duyarli yapardi ve Forget() farkli yazimda iskalardi.
+            // Deserialization uses a case-sensitive comparer by default. Restore case-insensitive path lookups
+            // so Forget works with different casing.
             var loaded = JsonSerializer.Deserialize<Dictionary<string, CachedFile>>(
                 File.ReadAllText(path), Jsonl.Compact);
             var entries = Empty();
-            // Tek tek kopyaliyoruz: kurucuya vermek yalnizca yazimla ayrisan
-            // iki kayit varsa firlatir ve tum onbellegi kaybettirirdi.
+            // Insert entries individually to tolerate paths that differ only in case.
             if (loaded is not null)
                 foreach (var entry in loaded) entries[entry.Key] = entry.Value;
             _entries = entries;
@@ -69,7 +63,7 @@ public sealed class SignatureCache(string path)
         catch (IOException) { }
     }
 
-    /// <summary>Dosyayi ayristirir; degismemisse onbellekten doner.</summary>
+    /// <summary>Parses the file or returns its cached signatures if unchanged.</summary>
     public Conversation? Read(string file, AgentKind agent, Codex.CodexThread? thread = null)
     {
         FileInfo info;
@@ -95,8 +89,7 @@ public sealed class SignatureCache(string path)
                 HasCustomTitle = hit.HasCustomTitle,
                 Model = thread?.Model,
                 GitBranch = thread?.GitBranch,
-                // Turlarin ICERIGI yok, sadece imzalar: karsilastirma icin
-                // yeterli, yazmak gerekirse Reparse cagriliyor.
+                // Signatures suffice for comparison. Reparse loads the actual content for writing.
                 Turns = [],
                 Signatures = hit.Signatures,
                 IsConversation = hit.IsConversation,
@@ -132,7 +125,7 @@ public sealed class SignatureCache(string path)
         return parsed;
     }
 
-    /// <summary>Yazmadan once icerik gerekiyor; onbellegi atlayip tam ayristirir.</summary>
+    /// <summary>Bypasses the cache to load all turns before writing.</summary>
     public static Conversation Reparse(string file, AgentKind agent, Codex.CodexThread? thread = null)
         => agent == AgentKind.Codex
             ? ConversationReader.ReadCodex(file, thread)
@@ -143,7 +136,7 @@ public sealed class SignatureCache(string path)
         if (_entries.Remove(file)) _dirty = true;
     }
 
-    /// <summary>Diskte olmayan dosyalarin kayitlarini atar.</summary>
+    /// <summary>Drops entries for files that no longer exist.</summary>
     public void Prune()
     {
         var gone = _entries.Keys.Where(k => !File.Exists(k)).ToList();

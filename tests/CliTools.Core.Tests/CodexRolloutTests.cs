@@ -16,8 +16,7 @@ public class CodexRolloutTests : IDisposable
         return path;
     }
 
-    // Raw string interpolasyonu ile kurmuyoruz: JSON'un kendi kapanis suslu
-    // parantezleri hole'lerle bitisince derleyici hangisinin ne oldugunu ayirt edemiyor.
+    // Avoid raw interpolation because JSON closing braces can collide with interpolation delimiters.
     private static string Event(string ts, string type, string body)
         => "{\"timestamp\":\"" + ts + "\",\"type\":\"event_msg\",\"payload\":{\"type\":\"" + type + "\"," + body + "}}";
 
@@ -35,8 +34,7 @@ public class CodexRolloutTests : IDisposable
     [Fact]
     public void ToMessages_DoesNotDuplicateTextFromMirroredResponseItems()
     {
-        // Codex ayni mesaji hem event_msg hem response_item olarak yaziyor;
-        // ikisinden de metin alsaydik her mesaj iki kez gorunurdu.
+        // Codex writes the same message as event_msg and response_item. Count it only once.
         var path = WriteRollout(
             Event("2026-08-01T10:00:00.000Z", "user_message", "\"message\":\"soru\""),
             """
@@ -59,8 +57,8 @@ public class CodexRolloutTests : IDisposable
     [Fact]
     public void ToMessages_PagesWithoutLosingTheTotalOrMergingAcrossTheWindow()
     {
-        // Ayni saniyedeki iki asistan parcasi tek balon; sayfalama bu sinirlari
-        // kaydirmamali, toplam da pencereden bagimsiz olmali.
+        // Group assistant fragments from the same second. Pagination must preserve bubble boundaries and total
+        // counts.
         var path = WriteRollout(
             Event("2026-08-01T10:00:00.000Z", "user_message", "\"message\":\"bir\""),
             Event("2026-08-01T10:00:01.000Z", "agent_message", "\"message\":\"iki-a\""),
@@ -79,7 +77,7 @@ public class CodexRolloutTests : IDisposable
         Assert.Equal(4, pagedTotal);
         Assert.Equal(["assistant:iki-a+iki-b", "user:uc"], Texts(page));
 
-        // Sondan tasan pencere hata degil, kalani verir.
+        // A page extending past the end returns the remaining messages.
         Assert.Single(CodexRollout.ToMessages(path, 3, 10).Messages);
         Assert.Empty(CodexRollout.ToMessages(path, 9, 10).Messages);
     }
