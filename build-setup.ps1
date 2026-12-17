@@ -25,7 +25,7 @@ try {
 
     $setup = Get-Item -LiteralPath "artifacts\CliTools-$Version-win-x64-Setup.exe"
     $hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-    "$hash  $($setup.Name)" | Set-Content -Encoding Ascii -LiteralPath "$($setup.FullName).sha256"
+    "$hash  $($setup.Name)`n" | Set-Content -Encoding Ascii -NoNewline -LiteralPath "$($setup.FullName).sha256"
     $setup.FullName
 }
 finally {

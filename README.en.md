@@ -63,6 +63,16 @@ Both profiles read the same user data by default.
 To build Setup, install [Inno Setup 6](https://jrsoftware.org/isdl.php) and run `.\build-setup.ps1`.
 After the tests pass, the script writes the installer and its SHA-256 checksum to `artifacts`.
 
+### Automated builds and releases
+
+The [Windows workflow](https://github.com/Norethion/cli-tools/actions/workflows/windows.yml) runs the tests and builds the installer for pull requests targeting `main` and every push to `main`.
+Download the preview package from the run's **Artifacts** section under `CliTools-win-x64` for seven days.
+Preview builds use version `0.0.<run number>`.
+
+To publish a release, create an unused `vX.Y.Z` tag on the latest `main` commit and push the tag to GitHub.
+For example, pushing `v1.0.1` publishes `CliTools-1.0.1-win-x64-Setup.exe` and its checksum in a new GitHub release after the tests and SHA-256 verification pass.
+Run the new installer to update an existing installation.
+
 ### Optional configuration
 
 Copy the [sample configuration](config/app.env.example) to `%LOCALAPPDATA%\CliTools\config\app.env` and restart the application.
