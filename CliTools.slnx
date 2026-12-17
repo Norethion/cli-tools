@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CliTools.Core/CliTools.Core.csproj" />
+    <Project Path="src/CliTools.Web/CliTools.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CliTools.Core.Tests/CliTools.Core.Tests.csproj" />
+    <Project Path="tests/CliTools.Web.Tests/CliTools.Web.Tests.csproj" />
+  </Folder>
+</Solution>

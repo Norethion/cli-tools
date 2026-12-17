@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>CliTools.ico</ApplicationIcon>
+    <Product>CliTools</Product>
+    <Company>Norethion</Company>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>CliTools.Web</RootNamespace>
+    <AssemblyName>CliTools</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <InternalsVisibleTo Include="CliTools.Web.Tests" />
+    <ProjectReference Include="..\CliTools.Core\CliTools.Core.csproj" />
+  </ItemGroup>
+</Project>

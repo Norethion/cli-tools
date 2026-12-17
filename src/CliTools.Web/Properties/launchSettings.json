@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "CliTools.Web": {
+      "commandName": "Project",
+      "launchBrowser": false,
+      "environmentVariables": {
+        "LISTEN_URL": "http://localhost:5188"
+      }
+    }
+  }
+}
