@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
 using CliTools.Core.Localization;
@@ -10,9 +11,22 @@ internal sealed class LocalSession
     private readonly string _session = RandomNumberGenerator.GetHexString(64);
     private sealed record Ticket(string Value, DateTimeOffset Expires);
     private Ticket? _ticket;
+    private int _activeRequests;
+    private long _lastActivity;
+
+    internal TimeSpan DashboardIdle
+    {
+        get
+        {
+            if (Volatile.Read(ref _activeRequests) != 0) return TimeSpan.Zero;
+            var last = Volatile.Read(ref _lastActivity);
+            return last == 0 ? TimeSpan.MaxValue : Stopwatch.GetElapsedTime(last);
+        }
+    }
 
     public string NewTicket()
     {
+        Volatile.Write(ref _lastActivity, Stopwatch.GetTimestamp());
         var ticket = new Ticket(RandomNumberGenerator.GetHexString(64), DateTimeOffset.UtcNow.AddMinutes(1));
         Interlocked.Exchange(ref _ticket, ticket);
         return ticket.Value;
@@ -46,13 +60,24 @@ internal sealed class LocalSession
                 return;
             }
 
-            if (request.Path.StartsWithSegments("/dashboard") && request.Cookies[Cookie] != _session)
+            if (!request.Path.StartsWithSegments("/dashboard"))
+            {
+                await next(http);
+                return;
+            }
+            if (request.Cookies[Cookie] != _session)
             {
                 http.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 await http.Response.WriteAsync(Ui.Reopen);
                 return;
             }
-            await next(http);
+            Interlocked.Increment(ref _activeRequests);
+            try { await next(http); }
+            finally
+            {
+                Volatile.Write(ref _lastActivity, Stopwatch.GetTimestamp());
+                Interlocked.Decrement(ref _activeRequests);
+            }
         });
 
         app.MapGet("/", () => Results.Content(LaunchPage, "text/html; charset=utf-8"));

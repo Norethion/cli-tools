@@ -53,7 +53,6 @@ internal static class Program
         void OpenPanel()
         {
             language.Apply();
-            startup = false;
             try
             {
                 var link = $"{address}/#{session.NewTicket()}";
@@ -65,6 +64,14 @@ internal static class Program
             }
         }
 
+        var version = typeof(Program).Assembly.GetName().Version!;
+        var displayVersion = $"v{version.ToString(3)}";
+        var title = $"CliTools {displayVersion}";
+        WindowsUpdate? pending = null;
+        WindowsUpdate? installOnExit = null;
+        var checking = false;
+        var restartInTray = false;
+        using var timer = new System.Windows.Forms.Timer { Interval = 1500 };
         using var menu = new ContextMenuStrip();
         var open = menu.Items.Add(Ui.OpenDashboard, null, (_, _) => OpenPanel());
         var installed = string.Equals(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Norethion\CliTools",
@@ -76,7 +83,13 @@ internal static class Program
         var english = new ToolStripMenuItem("English", null, (_, _) => SetLanguage("en"));
         languageMenu.DropDownItems.AddRange([turkish, english]);
         menu.Items.Add(languageMenu);
-        var exit = menu.Items.Add(Ui.Exit, null, (_, _) => Application.ExitThread());
+        menu.Items.Add(new ToolStripSeparator());
+        var update = menu.Items.Add(Ui.CheckUpdates);
+        var about = menu.Items.Add(Ui.About, null, (_, _) =>
+            MessageBox.Show($"{title}\n{Ui.AboutDescription}\n\n{address}\n\nMIT © Norethion",
+                Ui.About, MessageBoxButtons.OK, MessageBoxIcon.Information));
+        menu.Items.Add(new ToolStripSeparator());
+        var exit = menu.Items.Add(Ui.Exit, null, (_, _) => Exit(restart: false));
         menu.Opening += (_, _) =>
         {
             language.Apply();
@@ -85,8 +98,17 @@ internal static class Program
             languageMenu.Text = Ui.Language;
             turkish.Checked = LanguagePreference.Code == "tr";
             english.Checked = LanguagePreference.Code == "en";
-            exit.Text = Ui.Exit;
+            RefreshUpdateItem();
+            about.Text = $"{Ui.About} · {displayVersion}";
         };
+
+        void RefreshUpdateItem()
+        {
+            update.Enabled = !checking;
+            update.Text = checking ? Ui.CheckingUpdates : pending is null ? Ui.CheckUpdates
+                : string.Format(Ui.InstallUpdate, pending.Version);
+            exit.Text = pending is null ? Ui.Exit : Ui.UpdateAndExit;
+        }
 
         void SetLanguage(string code)
         {
@@ -95,52 +117,93 @@ internal static class Program
         }
 
         using var icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        using var tray = new NotifyIcon { Icon = icon, Text = $"CliTools · {address}", ContextMenuStrip = menu, Visible = true };
+        using var tray = new NotifyIcon { Icon = icon, Text = $"{title} · {address}", ContextMenuStrip = menu, Visible = true };
         tray.DoubleClick += (_, _) => OpenPanel();
         using var ui = new WindowsFormsSynchronizationContext();
         var listener = ThreadPool.RegisterWaitForSingleObject(reopen, (_, _) => ui.Post(_ => OpenPanel(), null), null, -1, false);
-        using var timer = new System.Windows.Forms.Timer { Interval = 1500 };
         var updates = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "CliTools", "updates");
-        WindowsUpdate? pending = null;
+#if OFFICIAL_RELEASE
+        using var identity = WindowsIdentity.GetCurrent();
+        var canUpdate = installed && !new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+#else
+        var canUpdate = false;
+#endif
         timer.Tick += async (_, _) =>
         {
-            timer.Interval = (int)TimeSpan.FromDays(1).TotalMilliseconds;
+            if (pending is null) await CheckForUpdates(false);
+            else if (WindowsUpdate.CanInstallAutomatically(session.DashboardIdle)) Exit(restart: true);
+        };
+        update.Click += async (_, _) => await CheckForUpdates(true);
+        if (canUpdate) timer.Start();
+
+        void Exit(bool restart)
+        {
+            timer.Stop();
+            installOnExit = pending;
+            restartInTray = restart;
+            Application.ExitThread();
+        }
+
+        async Task CheckForUpdates(bool manual)
+        {
+            if (checking) return;
+            if (!canUpdate)
+            {
+                MessageBox.Show(Ui.UpdateUnavailable, title);
+                return;
+            }
+            checking = true;
+            timer.Stop();
+            RefreshUpdateItem();
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
                 using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
                     { MaxResponseContentBufferSize = 1024 * 1024 };
-                var version = typeof(Program).Assembly.GetName().Version!;
                 client.DefaultRequestHeaders.UserAgent.ParseAdd($"CliTools/{version}");
-                pending = await WindowsUpdate.DownloadAsync(client, version, updates, timeout.Token);
-                if (pending is null) return;
-                timer.Stop();
-                // Wait for exit if the user opened the dashboard to avoid interrupting their work.
-                if (startup) Application.ExitThread();
-                else
+                pending ??= await WindowsUpdate.DownloadAsync(client, version, updates, timeout.Token);
+                language.Apply();
+                if (pending is null)
                 {
-                    language.Apply();
-                    tray.ShowBalloonTip(8000, "CliTools", string.Format(Ui.UpdateReady, pending.Version), ToolTipIcon.Info);
+                    if (manual) MessageBox.Show(Ui.AppUpToDate, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
                 }
+                if (!manual)
+                {
+                    tray.ShowBalloonTip(8000, title, string.Format(Ui.UpdateReady, pending.Version, WindowsUpdate.IdleMinutes),
+                        ToolTipIcon.Info);
+                    return;
+                }
+                if (MessageBox.Show(string.Format(Ui.ConfirmUpdate, pending.Version, WindowsUpdate.IdleMinutes), title,
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
+                    == DialogResult.Yes) Exit(restart: true);
             }
             catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException
-                                          or OperationCanceledException or JsonException)
+                                          or OperationCanceledException or JsonException or InvalidDataException)
             {
-                // Keep the dashboard running offline and retry the next day.
+                language.Apply();
+                if (manual) MessageBox.Show(Ui.UpdateCheckFailed, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
-        };
-#if OFFICIAL_RELEASE
-        using var identity = WindowsIdentity.GetCurrent();
-        if (installed && !new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) timer.Start();
-#endif
+            finally
+            {
+                checking = false;
+                RefreshUpdateItem();
+                if (installOnExit is null)
+                {
+                    // Once staged, only check local activity. No more GitHub requests are needed.
+                    timer.Interval = (int)(pending is null ? TimeSpan.FromDays(1) : TimeSpan.FromMinutes(1)).TotalMilliseconds;
+                    timer.Start();
+                }
+            }
+        }
         if (!startup) OpenPanel();
         Application.Run();
         listener.Unregister(null);
         app.StopAsync().GetAwaiter().GetResult();
         try
         {
-            pending?.Install(updates, restartInTray: startup);
+            installOnExit?.Install(updates, restartInTray);
         }
         catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException or InvalidDataException)
         {

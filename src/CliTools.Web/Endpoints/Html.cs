@@ -62,6 +62,39 @@ public static class Html
         return sb.ToString();
     }
 
+    internal static string ClaudeSignIn => $$"""
+        <form id="claudeLogin" action="/dashboard/usage/claude/login" method="post" class="toolbar">
+          <button type="submit" class="primary">{{E(Ui.SignInClaude)}}</button>
+          <button type="button" hidden>{{E(Ui.SignInCancel)}}</button>
+          <span class="note" role="status">{{E(Ui.SignInHint)}}</span>
+        </form>
+        <script>
+        document.getElementById("claudeLogin").addEventListener("submit", async function (event) {
+          event.preventDefault();
+          const start = this.querySelector("[type=submit]");
+          if (start.disabled) return;
+          const cancel = this.querySelector("[type=button]");
+          const status = this.querySelector("[role=status]");
+          const controller = new AbortController();
+          start.disabled = true;
+          cancel.hidden = false;
+          cancel.onclick = () => controller.abort();
+          status.textContent = {{Js(Ui.SignInPending)}};
+          const result = await fetch(this.action, {
+            method: "POST", headers: { Accept: "application/json" }, signal: controller.signal
+          }).then(r => r.ok && r.json()).catch(() => null);
+          cancel.hidden = true;
+          if (result?.ok || controller.signal.aborted) {
+            status.textContent = {{Js(Ui.SignInRefreshing)}};
+            location.replace("/dashboard?tab=usage");
+          } else {
+            start.disabled = false;
+            status.textContent = {{Js(Ui.ClaudeLoginError)}};
+          }
+        });
+        </script>
+        """;
+
     /// <summary>Use an in-page dialog for forms with data-confirm so confirmation text can be formatted.</summary>
     private static string ConfirmModal => $$"""
         <div class="modal-bg hidden" id="confirmModal">

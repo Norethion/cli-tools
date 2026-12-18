@@ -30,7 +30,7 @@ The warning to close it is shown only when rows for transfers that write to Code
 
 1. Download the file ending in `win-x64-Setup.exe` from [Releases](https://github.com/Norethion/cli-tools/releases/latest).
 2. Run the installer and launch CliTools on the last screen.
-3. The dashboard opens in your default browser. To reopen it, select **CliTools** from Start or double-click the system tray icon.
+3. On first installation, launching CliTools opens the dashboard in your default browser. To reopen it, select **CliTools** from Start or double-click the system tray icon.
 
 Setup installs for the current Windows user and includes the .NET 10 runtime.
 No administrator privileges are required.
@@ -38,7 +38,7 @@ CliTools starts in the system tray at Windows sign-in without opening a browser.
 Right-click the icon and uncheck **Start with Windows** to disable this.
 Updates preserve your choice.
 If `localhost:5098` is busy, the app tries `5099`, `5100` and subsequent ports in order.
-Hover over the tray icon to see the address in use.
+Hover over the tray icon or select **About** in its menu to see the running version and local address.
 Closing the browser leaves the app running.
 Right-click the tray icon and select **Exit** to quit.
 To uninstall, open **Installed apps** in Windows Settings.
@@ -91,9 +91,15 @@ For example, pushing `v1.0.1` publishes `CliTools-1.0.1-win-x64-Setup.exe` and i
 
 To upgrade from `1.0.1` or earlier, run the new installer once.
 Official releases running without elevation check GitHub for the latest stable release at startup and every 24 hours.
+Select **Check for updates** in the tray menu to check immediately.
 The app downloads newer installers and checks their size and SHA-256 digest against the GitHub API.
-If the dashboard has stayed closed since Windows sign-in, the app updates automatically and returns to the tray.
-If you opened the dashboard, installation waits until you select **Exit** in the tray menu.
+Once an update is ready, CliTools checks local activity once a minute.
+Automatic installation waits until both your Windows session and the dashboard have been idle for at least 20 minutes.
+Mouse or keyboard activity, opening the dashboard or completing a dashboard request restarts the wait.
+CliTools waits while requests are running or Windows cannot report idle time.
+It reads only the time of the last input and never records keystrokes or pointer positions.
+An update restarts CliTools in the system tray without opening a browser tab, including when you upgrade using Setup.exe.
+To install immediately, select the version in the tray menu and confirm, or choose **Update and exit** to leave CliTools closed.
 The current version keeps working offline.
 Preview and local builds do not update automatically.
 Installers are unsigned, so digest verification relies on the release published on GitHub.
@@ -206,6 +212,8 @@ If the official client renewed the session during a rejected request, CliTools r
 The latter affects only Claude Code sign-in and usage checks.
 When sign-in is needed, **Sign in with Claude** verifies the Anthropic signature before launching the installed Claude Code executable or the copy bundled with the standard VS Code extension.
 Complete sign-in in the browser opened by the official client.
+The dashboard stays open, waits up to three minutes for sign-in and refreshes usage limits on success.
+Select **Cancel and refresh** to stop waiting and check the current local session, including a sign-in completed in VS Code.
 If the button is unavailable, sign in through VS Code and select **Refresh**.
 WSL and remote development environments may use a different profile.
 

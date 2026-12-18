@@ -12,6 +12,28 @@ public class WindowsUpdateTests
     private static readonly byte[] Payload = "test"u8.ToArray();
     private static readonly Version Current = new(1, 2, 2, 0);
 
+    [Theory]
+    [InlineData(1_200_000, 1_200_000, true)]
+    [InlineData(1_199_999, 1_200_000, false)]
+    [InlineData(1_200_000, 1_199_999, false)]
+    [InlineData(0, 3_600_000, false)]
+    [InlineData(3_600_000, 0, false)]
+    [InlineData(3_600_000, null, false)]
+    [InlineData(3_600_000, -1, false)]
+    public void AutomaticInstallRequiresTwentyIdleMinutesForBothWindowsAndDashboard(
+        int dashboardMs, int? inputMs, bool expected)
+    {
+        const int now = 4_000_000;
+        Assert.Equal(expected, WindowsUpdate.IsIdle(TimeSpan.FromMilliseconds(dashboardMs), now - inputMs, now));
+    }
+
+    [Fact]
+    public void IdleCheckHandlesTickRolloverWithoutRequiringAPanelLaunch()
+    {
+        const int last = int.MaxValue - 600_000;
+        Assert.True(WindowsUpdate.IsIdle(new LocalSession().DashboardIdle, last, unchecked(last + 1_200_000)));
+    }
+
     private static string Release => JsonSerializer.Serialize(new
     {
         tag_name = "v1.2.3", draft = false, prerelease = false,
@@ -31,15 +53,22 @@ public class WindowsUpdateTests
     public void RejectsUnexpectedReleases(string before, string after)
     {
         using var json = JsonDocument.Parse(Release.Replace(before, after));
-        Assert.Null(WindowsUpdate.Select(json.RootElement, Current));
+        Assert.Null(WindowsUpdate.Parse(json.RootElement));
     }
 
     [Fact]
-    public void NeverReinstallsOrDowngrades()
+    public async Task NeverReinstallsOrDowngrades()
     {
-        using var json = JsonDocument.Parse(Release);
-        Assert.Null(WindowsUpdate.Select(json.RootElement, new Version(1, 2, 3, 0)));
-        Assert.Null(WindowsUpdate.Select(json.RootElement, new Version(2, 0, 0, 0)));
+        using var client = new HttpClient(new Assets(Location, true));
+        Assert.Null(await WindowsUpdate.DownloadAsync(client, new Version(1, 2, 3, 0), "", default));
+        Assert.Null(await WindowsUpdate.DownloadAsync(client, new Version(2, 0, 0, 0), "", default));
+    }
+
+    [Fact]
+    public async Task InvalidReleaseIsNotReportedAsUpToDate()
+    {
+        using var client = new HttpClient(new Assets(Location, true, "{}"));
+        await Assert.ThrowsAsync<InvalidDataException>(() => WindowsUpdate.DownloadAsync(client, Current, "", default));
     }
 
     [Theory]
@@ -54,16 +83,19 @@ public class WindowsUpdateTests
         try
         {
             using var client = new HttpClient(new Assets(location, intact));
-            var update = await WindowsUpdate.DownloadAsync(client, Current, root.FullName, default);
-            Assert.Equal(accepted, update is not null);
-            Assert.Equal(accepted ? 1 : 0, root.GetFiles().Length);
-            if (update is not null)
+            if (!accepted)
             {
-                var path = Assert.Single(root.GetFiles()).FullName;
-                Assert.Equal(Payload, File.ReadAllBytes(path));
-                File.WriteAllText(path, "tampered");
-                Assert.Throws<InvalidDataException>(() => update.Install(root.FullName, false));
+                await Assert.ThrowsAsync<InvalidDataException>(() =>
+                    WindowsUpdate.DownloadAsync(client, Current, root.FullName, default));
+                Assert.Empty(root.GetFiles());
+                return;
             }
+            var update = await WindowsUpdate.DownloadAsync(client, Current, root.FullName, default);
+            Assert.NotNull(update);
+            var path = Assert.Single(root.GetFiles()).FullName;
+            Assert.Equal(Payload, File.ReadAllBytes(path));
+            File.WriteAllText(path, "tampered");
+            Assert.Throws<InvalidDataException>(() => update.Install(root.FullName, false));
         }
         finally
         {
@@ -71,7 +103,7 @@ public class WindowsUpdateTests
         }
     }
 
-    private sealed class Assets(string location, bool intact) : HttpMessageHandler
+    private sealed class Assets(string location, bool intact, string? release = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
@@ -80,7 +112,7 @@ public class WindowsUpdateTests
             return Task.FromResult(request.RequestUri!.AbsoluteUri switch
             {
                 "https://api.github.com/repos/Norethion/cli-tools/releases/latest" => new HttpResponseMessage
-                    { Content = new StringContent(Release) },
+                    { Content = new StringContent(release ?? Release) },
                 Download => new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri(location) } },
                 Location => new HttpResponseMessage { Content = new ByteArrayContent(intact ? Payload : "fail"u8.ToArray()) },
                 _ => throw new InvalidOperationException()
