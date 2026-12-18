@@ -50,7 +50,7 @@
   <data name="ConfirmSync" xml:space="preserve"><value>Eşitleme uygulanacak.</value></data>
   <data name="ConfirmTitle" xml:space="preserve"><value>Onay</value></data>
   <data name="ConfirmUnlink" xml:space="preserve"><value>Eşleşme kaldırılacak. İki sohbet de korunacak ve bağımsız devam edecek.</value></data>
-  <data name="ConfirmUpdate" xml:space="preserve"><value>v{0} şimdi kurulup CliTools sistem tepsisinde yeniden başlatılsın mı? Hayır’ı seçerseniz güncelleme çıkışta kurulacak.</value></data>
+  <data name="ConfirmUpdate" xml:space="preserve"><value>v{0} şimdi kurulup CliTools sistem tepsisinde yeniden başlatılsın mı? Hayır’ı seçerseniz kurulum, bilgisayar ve panel {1} dakika boşta kaldığında veya Güncelle ve çık’ı seçtiğinizde başlar.</value></data>
   <data name="ConflictIntro" xml:space="preserve"><value>Bu sohbetler iki tarafta da değişti. Siz karar verene kadar dosyalara yazılmaz.</value></data>
   <data name="Conflicts" xml:space="preserve"><value>Çakışma</value></data>
   <data name="Credit" xml:space="preserve"><value>Kredi</value></data>
@@ -221,9 +221,10 @@
   <data name="Unlinked" xml:space="preserve"><value>Eşleşme kaldırıldı. İki sohbet bağımsız devam ediyor.</value></data>
   <data name="UnsafePath" xml:space="preserve"><value>Yol, izin verilen dizinin dışında.</value></data>
   <data name="UpToDate" xml:space="preserve"><value>Aktarılacak bir şey yok, iki taraf da güncel.</value></data>
+  <data name="UpdateAndExit" xml:space="preserve"><value>Güncelle ve çık</value></data>
   <data name="UpdateCheckFailed" xml:space="preserve"><value>Güncellemeler denetlenemedi veya kurulum dosyası doğrulanamadı. Daha sonra tekrar deneyin.</value></data>
   <data name="UpdateError" xml:space="preserve"><value>Güncelleme başlatılamadı. CliTools'u yeniden açın.</value></data>
-  <data name="UpdateReady" xml:space="preserve"><value>{0} sürümü çıkışta kurulacak.</value></data>
+  <data name="UpdateReady" xml:space="preserve"><value>{0} sürümü hazır. Bilgisayar ve panel {1} dakika boşta kaldığında CliTools sistem tepsisinde güncellenecek.</value></data>
   <data name="UpdateUnavailable" xml:space="preserve"><value>Güncellemeleri denetlemek için kurulu resmî sürümü yönetici yetkisi olmadan çalıştırın.</value></data>
   <data name="UpgradeHint" xml:space="preserve"><value>Eski sürümlerin eksik ayrıntılarla aktardığı kopyalar yedeklenip tam olarak yeniden oluşturulur.</value></data>
   <data name="Upgrades" xml:space="preserve"><value>Yükseltilecek</value></data>

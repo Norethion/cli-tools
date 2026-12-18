@@ -30,7 +30,7 @@ Codex'e yazan aktarımlar ve ilk eşleşme oluşturma için kapatma uyarısı ya
 
 1. [Sürümler](https://github.com/Norethion/cli-tools/releases/latest) sayfasından adı `win-x64-Setup.exe` ile biten dosyayı indirin.
 2. Kurulumu çalıştırıp son adımda CliTools'u açın.
-3. Panel varsayılan tarayıcınızda açılır. Tekrar açmak için Başlat menüsünden **CliTools**'u seçin veya sistem tepsisindeki simgeye çift tıklayın.
+3. İlk kurulumda CliTools’u başlattığınızda panel varsayılan tarayıcınızda açılır. Tekrar açmak için Başlat menüsünden **CliTools**’u seçin veya sistem tepsisindeki simgeye çift tıklayın.
 
 Kurulum kullanıcı hesabınıza yapılır ve .NET 10 çalışma zamanını içerir.
 Yönetici izni gerekmez.
@@ -94,8 +94,13 @@ Yeni sürüm yayımlamak için güncel `main` dalında kullanılmamış bir `vX.
 Resmî sürüm, normal kullanıcı olarak başlatıldığında ve ardından 24 saatte bir GitHub üzerinden en son kararlı sürümü kontrol eder.
 Hemen kontrol etmek için tepsi menüsünden **Güncellemeleri denetle** seçeneğini kullanın.
 Yeni bir sürüm varsa kurulum dosyasını indirir ve GitHub API’sindeki dosya boyutuyla SHA-256 özetini doğrular.
-Windows açılışından beri panel açılmadıysa güncelleme otomatik kurulur ve uygulama tepsiye döner.
-Paneli açtıysanız veya elle denetim yaptıysanız doğrulanan güncellemeyi tepsi menüsünden kurup CliTools’u yeniden başlatabilir ya da **Çıkış**’ı seçene kadar bekleyebilirsiniz.
+Güncelleme hazır olduğunda CliTools dakikada bir bilgisayardaki etkinliği kontrol eder.
+Otomatik kurulum için hem Windows oturumunun hem panelin en az 20 dakika boşta kalması gerekir.
+Fare veya klavye kullanımı, paneli açmanız ya da bir panel isteğinin tamamlanması bu süreyi sıfırlar.
+Bir istek devam ediyorsa veya Windows hareketsizlik süresini bildiremiyorsa kurulum bekler.
+CliTools yalnızca son giriş zamanını okur ve tuşları ya da fare konumunu kaydetmez.
+Setup.exe ile elle yükseltme dahil tüm güncellemelerde CliTools yeni bir tarayıcı sekmesi açmadan sistem tepsisine döner.
+Hemen kurmak için tepsi menüsünden yeni sürümü seçip onaylayın veya kurulumdan sonra CliTools’un kapalı kalması için **Güncelle ve çık**’ı seçin.
 Çevrimdışıyken mevcut sürüm çalışmaya devam eder.
 Deneme paketleri ve yerel derlemeler otomatik güncellenmez.
 Kurulum dosyaları dijital imza taşımaz, SHA-256 denetimi GitHub’daki yayıma güvenir.

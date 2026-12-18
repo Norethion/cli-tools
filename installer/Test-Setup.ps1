@@ -37,6 +37,10 @@ try {
         } catch { Start-Sleep -Milliseconds 500 }
     }
     if (!$health.ok) { throw 'The dashboard did not start on port 5100.' }
+    $tray = Get-CimInstance Win32_Process -Filter "Name = 'CliTools.exe'" | Where-Object { $_.ExecutablePath -eq $exe }
+    if (!$tray -or $tray.CommandLine -notmatch '(?:^|\s)--startup(?:\s|$)') {
+        throw 'The upgrade did not restart CliTools in tray-only mode.'
+    }
     $page = Invoke-WebRequest -Uri 'http://localhost:5100/' -NoProxy -TimeoutSec 5
     if ($page.Content -notmatch 'lang="tr"' -or $page.Content -notmatch 'Paneli açmak') {
         throw 'The installed app did not load the saved Turkish interface.'

@@ -53,7 +53,6 @@ internal static class Program
         void OpenPanel()
         {
             language.Apply();
-            startup = false;
             try
             {
                 var link = $"{address}/#{session.NewTicket()}";
@@ -69,8 +68,10 @@ internal static class Program
         var displayVersion = $"v{version.ToString(3)}";
         var title = $"CliTools {displayVersion}";
         WindowsUpdate? pending = null;
+        WindowsUpdate? installOnExit = null;
         var checking = false;
         var restartInTray = false;
+        using var timer = new System.Windows.Forms.Timer { Interval = 1500 };
         using var menu = new ContextMenuStrip();
         var open = menu.Items.Add(Ui.OpenDashboard, null, (_, _) => OpenPanel());
         var installed = string.Equals(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Norethion\CliTools",
@@ -88,7 +89,7 @@ internal static class Program
             MessageBox.Show($"{title}\n{Ui.AboutDescription}\n\n{address}\n\nMIT © Norethion",
                 Ui.About, MessageBoxButtons.OK, MessageBoxIcon.Information));
         menu.Items.Add(new ToolStripSeparator());
-        var exit = menu.Items.Add(Ui.Exit, null, (_, _) => Application.ExitThread());
+        var exit = menu.Items.Add(Ui.Exit, null, (_, _) => Exit(restart: false));
         menu.Opening += (_, _) =>
         {
             language.Apply();
@@ -99,7 +100,6 @@ internal static class Program
             english.Checked = LanguagePreference.Code == "en";
             RefreshUpdateItem();
             about.Text = $"{Ui.About} · {displayVersion}";
-            exit.Text = Ui.Exit;
         };
 
         void RefreshUpdateItem()
@@ -107,6 +107,7 @@ internal static class Program
             update.Enabled = !checking;
             update.Text = checking ? Ui.CheckingUpdates : pending is null ? Ui.CheckUpdates
                 : string.Format(Ui.InstallUpdate, pending.Version);
+            exit.Text = pending is null ? Ui.Exit : Ui.UpdateAndExit;
         }
 
         void SetLanguage(string code)
@@ -120,7 +121,6 @@ internal static class Program
         tray.DoubleClick += (_, _) => OpenPanel();
         using var ui = new WindowsFormsSynchronizationContext();
         var listener = ThreadPool.RegisterWaitForSingleObject(reopen, (_, _) => ui.Post(_ => OpenPanel(), null), null, -1, false);
-        using var timer = new System.Windows.Forms.Timer { Interval = 1500 };
         var updates = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "CliTools", "updates");
 #if OFFICIAL_RELEASE
@@ -129,9 +129,21 @@ internal static class Program
 #else
         var canUpdate = false;
 #endif
-        timer.Tick += async (_, _) => await CheckForUpdates(false);
+        timer.Tick += async (_, _) =>
+        {
+            if (pending is null) await CheckForUpdates(false);
+            else if (WindowsUpdate.CanInstallAutomatically(session.DashboardIdle)) Exit(restart: true);
+        };
         update.Click += async (_, _) => await CheckForUpdates(true);
         if (canUpdate) timer.Start();
+
+        void Exit(bool restart)
+        {
+            timer.Stop();
+            installOnExit = pending;
+            restartInTray = restart;
+            Application.ExitThread();
+        }
 
         async Task CheckForUpdates(bool manual)
         {
@@ -157,20 +169,15 @@ internal static class Program
                     if (manual) MessageBox.Show(Ui.AppUpToDate, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
-                // Never interrupt an open dashboard for a background update.
-                if (manual)
+                if (!manual)
                 {
-                    if (MessageBox.Show(string.Format(Ui.ConfirmUpdate, pending.Version), title,
-                            MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
-                        != DialogResult.Yes) return;
-                }
-                else if (!startup)
-                {
-                    tray.ShowBalloonTip(8000, "CliTools", string.Format(Ui.UpdateReady, pending.Version), ToolTipIcon.Info);
+                    tray.ShowBalloonTip(8000, title, string.Format(Ui.UpdateReady, pending.Version, WindowsUpdate.IdleMinutes),
+                        ToolTipIcon.Info);
                     return;
                 }
-                restartInTray = true;
-                Application.ExitThread();
+                if (MessageBox.Show(string.Format(Ui.ConfirmUpdate, pending.Version, WindowsUpdate.IdleMinutes), title,
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
+                    == DialogResult.Yes) Exit(restart: true);
             }
             catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException
                                           or OperationCanceledException or JsonException or InvalidDataException)
@@ -182,9 +189,10 @@ internal static class Program
             {
                 checking = false;
                 RefreshUpdateItem();
-                if (pending is null)
+                if (installOnExit is null)
                 {
-                    timer.Interval = (int)TimeSpan.FromDays(1).TotalMilliseconds;
+                    // Once staged, only check local activity. No more GitHub requests are needed.
+                    timer.Interval = (int)(pending is null ? TimeSpan.FromDays(1) : TimeSpan.FromMinutes(1)).TotalMilliseconds;
                     timer.Start();
                 }
             }
@@ -195,7 +203,7 @@ internal static class Program
         app.StopAsync().GetAwaiter().GetResult();
         try
         {
-            pending?.Install(updates, restartInTray);
+            installOnExit?.Install(updates, restartInTray);
         }
         catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException or InvalidDataException)
         {

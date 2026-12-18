@@ -10,6 +10,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
+RestartApplications=no
 WizardStyle=modern
 SetupIconFile=..\src\CliTools.Web\CliTools.ico
 UninstallDisplayIcon={app}\CliTools.exe
@@ -40,10 +41,25 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Norethion\CliTools"; ValueType: string; ValueName: "Executable"; ValueData: "{app}\CliTools.exe"; Flags: uninsdeletevalue uninsdeletekeyifempty
 
 [Run]
-Filename: "{app}\CliTools.exe"; Description: "{cm:LaunchProgram,CliTools}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\CliTools.exe"; Parameters: "{code:LaunchParameters}"; Description: "{cm:LaunchProgram,CliTools}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\CliTools.exe"; Parameters: "--startup"; Flags: nowait skipifnotsilent; Check: RestartInTray
 
 [Code]
+var
+  IsUpgrade: Boolean;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+    IsUpgrade := FileExists(ExpandConstant('{app}\CliTools.exe')) or
+      RegValueExists(HKCU, 'Software\Norethion\CliTools', 'Executable');
+end;
+
+function LaunchParameters(Param: String): String;
+begin
+  if IsUpgrade then Result := '--startup' else Result := '';
+end;
+
 function StartAtLogon: Boolean;
 begin
   Result := not RegValueExists(HKCU, 'Software\Norethion\CliTools', 'Executable') or

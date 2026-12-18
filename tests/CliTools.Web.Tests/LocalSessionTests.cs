@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using CliTools.Core.Config;
@@ -30,12 +31,14 @@ public class LocalSessionTests
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/dashboard")).StatusCode);
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/dashboard/sync/preview")).StatusCode);
             Assert.Equal("""{"ok":true}""", await client.GetStringAsync("/api/health"));
+            Assert.Equal(TimeSpan.MaxValue, session.DashboardIdle);
             client.DefaultRequestHeaders.Host = "example.org";
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/")).StatusCode);
             client.DefaultRequestHeaders.Host = null;
 
             client.DefaultRequestHeaders.Add("Origin", origin);
             client.DefaultRequestHeaders.Add("X-CliTools-Ticket", session.NewTicket());
+            Assert.False(WindowsUpdate.CanInstallAutomatically(session.DashboardIdle));
             using var login = await client.PostAsync("/open", null);
             Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
             Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/open", null)).StatusCode);
@@ -43,8 +46,10 @@ public class LocalSessionTests
 
             foreach (var tab in new[] { "chats", "sync", "plugins", "usage", "cache" })
             {
+                var beforeRequest = Stopwatch.GetTimestamp();
                 using var page = await client.GetAsync("/dashboard?tab=" + tab);
                 Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+                Assert.True(session.DashboardIdle <= Stopwatch.GetElapsedTime(beforeRequest));
                 Assert.True(page.Headers.CacheControl?.NoStore);
                 var html = await page.Content.ReadAsStringAsync();
                 Assert.Contains("<title>CliTools</title>", html);

@@ -12,6 +12,28 @@ public class WindowsUpdateTests
     private static readonly byte[] Payload = "test"u8.ToArray();
     private static readonly Version Current = new(1, 2, 2, 0);
 
+    [Theory]
+    [InlineData(1_200_000, 1_200_000, true)]
+    [InlineData(1_199_999, 1_200_000, false)]
+    [InlineData(1_200_000, 1_199_999, false)]
+    [InlineData(0, 3_600_000, false)]
+    [InlineData(3_600_000, 0, false)]
+    [InlineData(3_600_000, null, false)]
+    [InlineData(3_600_000, -1, false)]
+    public void AutomaticInstallRequiresTwentyIdleMinutesForBothWindowsAndDashboard(
+        int dashboardMs, int? inputMs, bool expected)
+    {
+        const int now = 4_000_000;
+        Assert.Equal(expected, WindowsUpdate.IsIdle(TimeSpan.FromMilliseconds(dashboardMs), now - inputMs, now));
+    }
+
+    [Fact]
+    public void IdleCheckHandlesTickRolloverWithoutRequiringAPanelLaunch()
+    {
+        const int last = int.MaxValue - 600_000;
+        Assert.True(WindowsUpdate.IsIdle(new LocalSession().DashboardIdle, last, unchecked(last + 1_200_000)));
+    }
+
     private static string Release => JsonSerializer.Serialize(new
     {
         tag_name = "v1.2.3", draft = false, prerelease = false,

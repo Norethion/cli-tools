@@ -50,7 +50,7 @@
   <data name="ConfirmSync" xml:space="preserve"><value>Apply sync?</value></data>
   <data name="ConfirmTitle" xml:space="preserve"><value>Confirmation</value></data>
   <data name="ConfirmUnlink" xml:space="preserve"><value>Unlink these chats? Both copies will stay intact and continue independently.</value></data>
-  <data name="ConfirmUpdate" xml:space="preserve"><value>Install v{0} now and restart CliTools in the system tray? If you choose No, the update will install when you exit.</value></data>
+  <data name="ConfirmUpdate" xml:space="preserve"><value>Install v{0} now and restart CliTools in the system tray? If you choose No, installation will wait for {1} minutes of inactivity or for you to select Update and exit.</value></data>
   <data name="ConflictIntro" xml:space="preserve"><value>These chats changed on both sides. No files will be changed until you choose a resolution.</value></data>
   <data name="Conflicts" xml:space="preserve"><value>Conflicts</value></data>
   <data name="Credit" xml:space="preserve"><value>Credit</value></data>
@@ -221,9 +221,10 @@
   <data name="Unlinked" xml:space="preserve"><value>Pair removed. The two conversations are now independent.</value></data>
   <data name="UnsafePath" xml:space="preserve"><value>The path is outside the allowed directory.</value></data>
   <data name="UpToDate" xml:space="preserve"><value>Both sides are up to date. Nothing to transfer.</value></data>
+  <data name="UpdateAndExit" xml:space="preserve"><value>Update and exit</value></data>
   <data name="UpdateCheckFailed" xml:space="preserve"><value>Could not check for updates or verify the installer. Try again later.</value></data>
   <data name="UpdateError" xml:space="preserve"><value>Could not start the update. Reopen CliTools.</value></data>
-  <data name="UpdateReady" xml:space="preserve"><value>Version {0} will be installed when you exit.</value></data>
+  <data name="UpdateReady" xml:space="preserve"><value>Version {0} is ready. CliTools will update in the system tray after {1} minutes of inactivity.</value></data>
   <data name="UpdateUnavailable" xml:space="preserve"><value>To check for updates, run the installed official release without administrator privileges.</value></data>
   <data name="UpgradeHint" xml:space="preserve"><value>Copies made by older versions may be missing details. They will be backed up and rebuilt in full.</value></data>
   <data name="Upgrades" xml:space="preserve"><value>Upgrades</value></data>

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using CliTools.Core.Util;
@@ -8,10 +9,32 @@ namespace CliTools.Web;
 
 internal sealed record WindowsUpdate(Version Version, string Digest, long Size)
 {
+    internal const int IdleMinutes = 20;
     private const string Repo = "Norethion/cli-tools";
     private const string Latest = $"https://api.github.com/repos/{Repo}/releases/latest";
     private string FileName => $"CliTools-{Version}-win-x64-Setup.exe";
     private string Url => $"https://github.com/{Repo}/releases/download/v{Version}/{FileName}";
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInputInfo
+    {
+        public uint Size;
+        public int Tick;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetLastInputInfo(ref LastInputInfo input);
+
+    internal static bool CanInstallAutomatically(TimeSpan dashboardIdle)
+    {
+        var input = new LastInputInfo { Size = (uint)Marshal.SizeOf<LastInputInfo>() };
+        return IsIdle(dashboardIdle, GetLastInputInfo(ref input) ? input.Tick : null, Environment.TickCount);
+    }
+
+    // Both Windows timestamps wrap at 32 bits. A negative interval is ambiguous, so defer installation.
+    internal static bool IsIdle(TimeSpan dashboardIdle, int? lastInputTick, int now) =>
+        dashboardIdle >= TimeSpan.FromMinutes(IdleMinutes) &&
+        lastInputTick is int last && unchecked(now - last) >= IdleMinutes * 60_000;
 
     internal static WindowsUpdate? Parse(JsonElement release)
     {
