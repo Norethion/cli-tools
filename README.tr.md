@@ -38,7 +38,7 @@ Windows oturumunu açtığınızda CliTools tarayıcı açmadan sistem tepsisind
 Otomatik başlatmayı kapatmak için simgeye sağ tıklayıp **Windows açılışında başlat** seçeneğinin işaretini kaldırın.
 Güncelleme bu tercihi korur.
 `localhost:5098` meşgulse uygulama sırayla `5099`, `5100` ve sonraki portları dener.
-Kullanılan adresi tepsi simgesinin üzerine gelerek görebilirsiniz.
+Çalışan sürümü ve yerel adresi görmek için tepsi simgesinin üzerine gelin veya menüden **Hakkında**’yı seçin.
 Tarayıcıyı kapattıktan sonra da panel çalışır.
 Durdurmak için tepsi simgesine sağ tıklayıp **Çıkış**'ı seçin.
 Kaldırmak için Windows ayarlarındaki **Yüklü uygulamalar** listesini kullanın.
@@ -92,9 +92,10 @@ Yeni sürüm yayımlamak için güncel `main` dalında kullanılmamış bir `vX.
 
 `1.0.1` ve önceki sürümlerden geçiş için yeni Setup dosyasını bir kez çalıştırın.
 Resmî sürüm, normal kullanıcı olarak başlatıldığında ve ardından 24 saatte bir GitHub üzerinden en son kararlı sürümü kontrol eder.
+Hemen kontrol etmek için tepsi menüsünden **Güncellemeleri denetle** seçeneğini kullanın.
 Yeni bir sürüm varsa kurulum dosyasını indirir ve GitHub API’sindeki dosya boyutuyla SHA-256 özetini doğrular.
 Windows açılışından beri panel açılmadıysa güncelleme otomatik kurulur ve uygulama tepsiye döner.
-Paneli açtıysanız kurulum tepsi menüsündeki **Çıkış** seçimine kadar bekler.
+Paneli açtıysanız veya elle denetim yaptıysanız doğrulanan güncellemeyi tepsi menüsünden kurup CliTools’u yeniden başlatabilir ya da **Çıkış**’ı seçene kadar bekleyebilirsiniz.
 Çevrimdışıyken mevcut sürüm çalışmaya devam eder.
 Deneme paketleri ve yerel derlemeler otomatik güncellenmez.
 Kurulum dosyaları dijital imza taşımaz, SHA-256 denetimi GitHub’daki yayıma güvenir.
@@ -182,6 +183,9 @@ Yenileme anahtarını kullanmaz ve oturum dosyalarını kendisi değiştirmez.
 İkinci ayar yalnızca Claude Code oturumunu ve limit sorgularını etkiler.
 Oturum gerektiğinde **Claude ile oturum aç** düğmesi, kurulu Claude Code’u veya standart VS Code eklentisindeki kopyayı Anthropic imzasını doğruladıktan sonra çalıştırır.
 Girişi resmî istemcinin açtığı tarayıcıda tamamlayın.
+Panel açık kalır ve giriş için en fazla üç dakika bekler.
+Giriş tamamlandığında kullanım limitleri yenilenir.
+Girişi VS Code üzerinden tamamladıysanız **İptal et ve yenile**’yi seçerek beklemeyi durdurabilir ve mevcut oturumu kontrol edebilirsiniz.
 Bu seçenek yoksa VS Code eklentisinden giriş yapıp **Yenile**’ye basın.
 WSL ve uzak geliştirme ortamları ayrı bir profil kullanabilir.
 

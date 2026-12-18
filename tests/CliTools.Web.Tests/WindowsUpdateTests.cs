@@ -31,15 +31,22 @@ public class WindowsUpdateTests
     public void RejectsUnexpectedReleases(string before, string after)
     {
         using var json = JsonDocument.Parse(Release.Replace(before, after));
-        Assert.Null(WindowsUpdate.Select(json.RootElement, Current));
+        Assert.Null(WindowsUpdate.Parse(json.RootElement));
     }
 
     [Fact]
-    public void NeverReinstallsOrDowngrades()
+    public async Task NeverReinstallsOrDowngrades()
     {
-        using var json = JsonDocument.Parse(Release);
-        Assert.Null(WindowsUpdate.Select(json.RootElement, new Version(1, 2, 3, 0)));
-        Assert.Null(WindowsUpdate.Select(json.RootElement, new Version(2, 0, 0, 0)));
+        using var client = new HttpClient(new Assets(Location, true));
+        Assert.Null(await WindowsUpdate.DownloadAsync(client, new Version(1, 2, 3, 0), "", default));
+        Assert.Null(await WindowsUpdate.DownloadAsync(client, new Version(2, 0, 0, 0), "", default));
+    }
+
+    [Fact]
+    public async Task InvalidReleaseIsNotReportedAsUpToDate()
+    {
+        using var client = new HttpClient(new Assets(Location, true, "{}"));
+        await Assert.ThrowsAsync<InvalidDataException>(() => WindowsUpdate.DownloadAsync(client, Current, "", default));
     }
 
     [Theory]
@@ -54,16 +61,19 @@ public class WindowsUpdateTests
         try
         {
             using var client = new HttpClient(new Assets(location, intact));
-            var update = await WindowsUpdate.DownloadAsync(client, Current, root.FullName, default);
-            Assert.Equal(accepted, update is not null);
-            Assert.Equal(accepted ? 1 : 0, root.GetFiles().Length);
-            if (update is not null)
+            if (!accepted)
             {
-                var path = Assert.Single(root.GetFiles()).FullName;
-                Assert.Equal(Payload, File.ReadAllBytes(path));
-                File.WriteAllText(path, "tampered");
-                Assert.Throws<InvalidDataException>(() => update.Install(root.FullName, false));
+                await Assert.ThrowsAsync<InvalidDataException>(() =>
+                    WindowsUpdate.DownloadAsync(client, Current, root.FullName, default));
+                Assert.Empty(root.GetFiles());
+                return;
             }
+            var update = await WindowsUpdate.DownloadAsync(client, Current, root.FullName, default);
+            Assert.NotNull(update);
+            var path = Assert.Single(root.GetFiles()).FullName;
+            Assert.Equal(Payload, File.ReadAllBytes(path));
+            File.WriteAllText(path, "tampered");
+            Assert.Throws<InvalidDataException>(() => update.Install(root.FullName, false));
         }
         finally
         {
@@ -71,7 +81,7 @@ public class WindowsUpdateTests
         }
     }
 
-    private sealed class Assets(string location, bool intact) : HttpMessageHandler
+    private sealed class Assets(string location, bool intact, string? release = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
@@ -80,7 +90,7 @@ public class WindowsUpdateTests
             return Task.FromResult(request.RequestUri!.AbsoluteUri switch
             {
                 "https://api.github.com/repos/Norethion/cli-tools/releases/latest" => new HttpResponseMessage
-                    { Content = new StringContent(Release) },
+                    { Content = new StringContent(release ?? Release) },
                 Download => new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri(location) } },
                 Location => new HttpResponseMessage { Content = new ByteArrayContent(intact ? Payload : "fail"u8.ToArray()) },
                 _ => throw new InvalidOperationException()

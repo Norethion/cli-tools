@@ -82,21 +82,25 @@ internal sealed class ClaudeLogin(AppConfig config)
         RedirectStandardOutput = true, RedirectStandardError = true
     };
 
-    private static async Task<bool> RunAsync(ProcessStartInfo start, CancellationToken token)
+    internal static async Task<bool> RunAsync(ProcessStartInfo start, CancellationToken token)
     {
         using var process = Process.Start(start)!;
         // Discard console output, including login links, to keep it out of the dashboard and logs.
-        var output = process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, token);
-        var error = process.StandardError.BaseStream.CopyToAsync(Stream.Null, token);
+        using var drain = new CancellationTokenSource();
+        var output = process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, drain.Token);
+        var error = process.StandardError.BaseStream.CopyToAsync(Stream.Null, drain.Token);
         try
         {
             await process.WaitForExitAsync(token);
-            await Task.WhenAll(output, error);
             return process.ExitCode == 0;
         }
         finally
         {
             if (!process.HasExited) process.Kill();
+            // A child can inherit the output handles and keep them open after the login client exits.
+            drain.Cancel();
+            try { await Task.WhenAll(output, error); }
+            catch (OperationCanceledException) when (drain.IsCancellationRequested) { }
         }
     }
 }

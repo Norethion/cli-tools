@@ -4,8 +4,11 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="About" xml:space="preserve"><value>About</value></data>
+  <data name="AboutDescription" xml:space="preserve"><value>Local dashboard for Claude Code and Codex</value></data>
   <data name="AllMessages" xml:space="preserve"><value>Total messages {0}</value></data>
   <data name="AlreadyReconciled" xml:space="preserve"><value>The table matches the files on disk. Entries: {0}.</value></data>
+  <data name="AppUpToDate" xml:space="preserve"><value>You’re using the latest version of CliTools.</value></data>
   <data name="Apply" xml:space="preserve"><value>Apply</value></data>
   <data name="ApplyCount" xml:space="preserve"><value>Apply selected transfers? Selected: {n}.</value></data>
   <data name="ApplyUnavailable" xml:space="preserve"><value>Apply (preview unavailable)</value></data>
@@ -17,6 +20,8 @@
   <data name="CacheHint" xml:space="preserve"><value>Clear the contents of the temporary folders listed below.</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Chats" xml:space="preserve"><value>Chats</value></data>
+  <data name="CheckUpdates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="CheckingUpdates" xml:space="preserve"><value>Checking for updates…</value></data>
   <data name="ClaudeLoginError" xml:space="preserve"><value>Claude sign-in did not finish. Sign in through VS Code and select Refresh.</value></data>
   <data name="ClaudeLoginRequired" xml:space="preserve"><value>Sign in to Claude Code. You can use the VS Code extension under the same Windows account and select Refresh.</value></data>
   <data name="ClaudeOnly" xml:space="preserve"><value>Claude only</value></data>
@@ -45,6 +50,7 @@
   <data name="ConfirmSync" xml:space="preserve"><value>Apply sync?</value></data>
   <data name="ConfirmTitle" xml:space="preserve"><value>Confirmation</value></data>
   <data name="ConfirmUnlink" xml:space="preserve"><value>Unlink these chats? Both copies will stay intact and continue independently.</value></data>
+  <data name="ConfirmUpdate" xml:space="preserve"><value>Install v{0} now and restart CliTools in the system tray? If you choose No, the update will install when you exit.</value></data>
   <data name="ConflictIntro" xml:space="preserve"><value>These chats changed on both sides. No files will be changed until you choose a resolution.</value></data>
   <data name="Conflicts" xml:space="preserve"><value>Conflicts</value></data>
   <data name="Credit" xml:space="preserve"><value>Credit</value></data>
@@ -84,6 +90,7 @@
   <data name="InProgress" xml:space="preserve"><value>In progress</value></data>
   <data name="InSync" xml:space="preserve"><value>In sync</value></data>
   <data name="InitialTransfers" xml:space="preserve"><value>New transfers</value></data>
+  <data name="InstallUpdate" xml:space="preserve"><value>Install v{0}…</value></data>
   <data name="InvalidFolder" xml:space="preserve"><value>This folder is not allowed ({0}).</value></data>
   <data name="InvalidListenUrl" xml:space="preserve"><value>Use a local LISTEN_URL such as http://localhost:5098.</value></data>
   <data name="InvalidLogin" xml:space="preserve"><value>Invalid sign-in details.</value></data>
@@ -179,8 +186,11 @@
   <data name="SessionsUnit" xml:space="preserve"><value>sessions</value></data>
   <data name="Shared" xml:space="preserve"><value>Shared</value></data>
   <data name="ShortTransfer" xml:space="preserve"><value>Compact (read only)</value></data>
+  <data name="SignInCancel" xml:space="preserve"><value>Cancel and refresh</value></data>
   <data name="SignInClaude" xml:space="preserve"><value>Sign in with Claude</value></data>
   <data name="SignInHint" xml:space="preserve"><value>Claude Code opens sign-in in your browser. Usage limits refresh after you sign in.</value></data>
+  <data name="SignInPending" xml:space="preserve"><value>Complete sign-in in your browser. CliTools will wait up to 3 minutes.</value></data>
+  <data name="SignInRefreshing" xml:space="preserve"><value>Refreshing usage limits…</value></data>
   <data name="SkipOutside" xml:space="preserve"><value>Skipped {0} because it is outside the target directory.</value></data>
   <data name="SkipUnmarked" xml:space="preserve"><value>Skipped {0} because it has no transfer marker.</value></data>
   <data name="Skipped" xml:space="preserve"><value>Skipped: {0}</value></data>
@@ -211,8 +221,10 @@
   <data name="Unlinked" xml:space="preserve"><value>Pair removed. The two conversations are now independent.</value></data>
   <data name="UnsafePath" xml:space="preserve"><value>The path is outside the allowed directory.</value></data>
   <data name="UpToDate" xml:space="preserve"><value>Both sides are up to date. Nothing to transfer.</value></data>
+  <data name="UpdateCheckFailed" xml:space="preserve"><value>Could not check for updates or verify the installer. Try again later.</value></data>
   <data name="UpdateError" xml:space="preserve"><value>Could not start the update. Reopen CliTools.</value></data>
   <data name="UpdateReady" xml:space="preserve"><value>Version {0} will be installed when you exit.</value></data>
+  <data name="UpdateUnavailable" xml:space="preserve"><value>To check for updates, run the installed official release without administrator privileges.</value></data>
   <data name="UpgradeHint" xml:space="preserve"><value>Copies made by older versions may be missing details. They will be backed up and rebuilt in full.</value></data>
   <data name="Upgrades" xml:space="preserve"><value>Upgrades</value></data>
   <data name="Usage" xml:space="preserve"><value>Usage</value></data>

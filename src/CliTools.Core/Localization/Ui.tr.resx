@@ -4,8 +4,11 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="About" xml:space="preserve"><value>Hakkında</value></data>
+  <data name="AboutDescription" xml:space="preserve"><value>Claude Code ve Codex için yerel yönetim paneli</value></data>
   <data name="AllMessages" xml:space="preserve"><value>Toplam mesaj sayısı {0}</value></data>
   <data name="AlreadyReconciled" xml:space="preserve"><value>Tablo diskle uyumlu. Kayıt sayısı {0}.</value></data>
+  <data name="AppUpToDate" xml:space="preserve"><value>CliTools güncel.</value></data>
   <data name="Apply" xml:space="preserve"><value>Uygula</value></data>
   <data name="ApplyCount" xml:space="preserve"><value>Seçili aktarım sayısı {n}. Uygulamak istiyor musunuz?</value></data>
   <data name="ApplyUnavailable" xml:space="preserve"><value>Uygula (önizleme yok)</value></data>
@@ -17,6 +20,8 @@
   <data name="CacheHint" xml:space="preserve"><value>Yalnızca izin verilen geçici klasörlerin içeriğini temizleyebilirsiniz.</value></data>
   <data name="Cancel" xml:space="preserve"><value>Vazgeç</value></data>
   <data name="Chats" xml:space="preserve"><value>Sohbetler</value></data>
+  <data name="CheckUpdates" xml:space="preserve"><value>Güncellemeleri denetle</value></data>
+  <data name="CheckingUpdates" xml:space="preserve"><value>Güncellemeler denetleniyor…</value></data>
   <data name="ClaudeLoginError" xml:space="preserve"><value>Claude girişi tamamlanamadı. VS Code üzerinden oturum açıp Yenile’ye basabilirsiniz.</value></data>
   <data name="ClaudeLoginRequired" xml:space="preserve"><value>Claude Code oturumu gerekli. Aynı Windows hesabındaki VS Code eklentisinden giriş yapıp Yenile’ye basabilirsiniz.</value></data>
   <data name="ClaudeOnly" xml:space="preserve"><value>Sadece Claude</value></data>
@@ -45,6 +50,7 @@
   <data name="ConfirmSync" xml:space="preserve"><value>Eşitleme uygulanacak.</value></data>
   <data name="ConfirmTitle" xml:space="preserve"><value>Onay</value></data>
   <data name="ConfirmUnlink" xml:space="preserve"><value>Eşleşme kaldırılacak. İki sohbet de korunacak ve bağımsız devam edecek.</value></data>
+  <data name="ConfirmUpdate" xml:space="preserve"><value>v{0} şimdi kurulup CliTools sistem tepsisinde yeniden başlatılsın mı? Hayır’ı seçerseniz güncelleme çıkışta kurulacak.</value></data>
   <data name="ConflictIntro" xml:space="preserve"><value>Bu sohbetler iki tarafta da değişti. Siz karar verene kadar dosyalara yazılmaz.</value></data>
   <data name="Conflicts" xml:space="preserve"><value>Çakışma</value></data>
   <data name="Credit" xml:space="preserve"><value>Kredi</value></data>
@@ -84,6 +90,7 @@
   <data name="InProgress" xml:space="preserve"><value>Devam ediyor</value></data>
   <data name="InSync" xml:space="preserve"><value>Güncel</value></data>
   <data name="InitialTransfers" xml:space="preserve"><value>İlk aktarım</value></data>
+  <data name="InstallUpdate" xml:space="preserve"><value>v{0} sürümünü yükle…</value></data>
   <data name="InvalidFolder" xml:space="preserve"><value>Bu klasöre izin verilmiyor ({0}).</value></data>
   <data name="InvalidListenUrl" xml:space="preserve"><value>LISTEN_URL için http://localhost:5098 gibi yerel bir adres girin.</value></data>
   <data name="InvalidLogin" xml:space="preserve"><value>Oturum bilgisi geçersiz.</value></data>
@@ -179,8 +186,11 @@
   <data name="SessionsUnit" xml:space="preserve"><value>oturum</value></data>
   <data name="Shared" xml:space="preserve"><value>Ortak</value></data>
   <data name="ShortTransfer" xml:space="preserve"><value>Kısa (yalnızca okuma)</value></data>
+  <data name="SignInCancel" xml:space="preserve"><value>İptal et ve yenile</value></data>
   <data name="SignInClaude" xml:space="preserve"><value>Claude ile oturum aç</value></data>
   <data name="SignInHint" xml:space="preserve"><value>Claude Code, giriş sayfasını tarayıcınızda açar. Girişten sonra limitler yenilenir.</value></data>
+  <data name="SignInPending" xml:space="preserve"><value>Girişi tarayıcınızda tamamlayın. CliTools en fazla 3 dakika bekleyecek.</value></data>
+  <data name="SignInRefreshing" xml:space="preserve"><value>Kullanım limitleri yenileniyor…</value></data>
   <data name="SkipOutside" xml:space="preserve"><value>{0} hedef dizinin dışında olduğu için atlandı.</value></data>
   <data name="SkipUnmarked" xml:space="preserve"><value>{0} aktarım işareti taşımadığı için atlandı.</value></data>
   <data name="Skipped" xml:space="preserve"><value>Atlanan {0}</value></data>
@@ -211,8 +221,10 @@
   <data name="Unlinked" xml:space="preserve"><value>Eşleşme kaldırıldı. İki sohbet bağımsız devam ediyor.</value></data>
   <data name="UnsafePath" xml:space="preserve"><value>Yol, izin verilen dizinin dışında.</value></data>
   <data name="UpToDate" xml:space="preserve"><value>Aktarılacak bir şey yok, iki taraf da güncel.</value></data>
+  <data name="UpdateCheckFailed" xml:space="preserve"><value>Güncellemeler denetlenemedi veya kurulum dosyası doğrulanamadı. Daha sonra tekrar deneyin.</value></data>
   <data name="UpdateError" xml:space="preserve"><value>Güncelleme başlatılamadı. CliTools'u yeniden açın.</value></data>
   <data name="UpdateReady" xml:space="preserve"><value>{0} sürümü çıkışta kurulacak.</value></data>
+  <data name="UpdateUnavailable" xml:space="preserve"><value>Güncellemeleri denetlemek için kurulu resmî sürümü yönetici yetkisi olmadan çalıştırın.</value></data>
   <data name="UpgradeHint" xml:space="preserve"><value>Eski sürümlerin eksik ayrıntılarla aktardığı kopyalar yedeklenip tam olarak yeniden oluşturulur.</value></data>
   <data name="Upgrades" xml:space="preserve"><value>Yükseltilecek</value></data>
   <data name="Usage" xml:space="preserve"><value>Kullanım</value></data>

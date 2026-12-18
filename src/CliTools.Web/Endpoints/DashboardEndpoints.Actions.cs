@@ -14,9 +14,11 @@ public static partial class DashboardEndpoints
     /// </summary>
     private static void MapActions(WebApplication app)
     {
-        app.MapPost("/dashboard/usage/claude/login", async (ClaudeLogin login, CancellationToken token) =>
+        app.MapPost("/dashboard/usage/claude/login", async (HttpRequest request, ClaudeLogin login, CancellationToken token) =>
         {
-            if (await login.SignInAsync(token)) return Results.Redirect("/dashboard?tab=usage");
+            var ok = await login.SignInAsync(token);
+            if (request.Headers.Accept == "application/json") return Results.Json(new { ok });
+            if (ok) return Results.Redirect("/dashboard?tab=usage");
             var message = Uri.EscapeDataString(Ui.ClaudeLoginError);
             return Results.Redirect($"/dashboard?tab=usage&kind=err&msg={message}");
         });

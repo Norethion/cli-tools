@@ -38,7 +38,7 @@ CliTools starts in the system tray at Windows sign-in without opening a browser.
 Right-click the icon and uncheck **Start with Windows** to disable this.
 Updates preserve your choice.
 If `localhost:5098` is busy, the app tries `5099`, `5100` and subsequent ports in order.
-Hover over the tray icon to see the address in use.
+Hover over the tray icon or select **About** in its menu to see the running version and local address.
 Closing the browser leaves the app running.
 Right-click the tray icon and select **Exit** to quit.
 To uninstall, open **Installed apps** in Windows Settings.
@@ -91,9 +91,10 @@ For example, pushing `v1.0.1` publishes `CliTools-1.0.1-win-x64-Setup.exe` and i
 
 To upgrade from `1.0.1` or earlier, run the new installer once.
 Official releases running without elevation check GitHub for the latest stable release at startup and every 24 hours.
+Select **Check for updates** in the tray menu to check immediately.
 The app downloads newer installers and checks their size and SHA-256 digest against the GitHub API.
 If the dashboard has stayed closed since Windows sign-in, the app updates automatically and returns to the tray.
-If you opened the dashboard, installation waits until you select **Exit** in the tray menu.
+If you opened the dashboard or checked manually, you can install the verified update from the tray menu and restart CliTools, or wait until you select **Exit**.
 The current version keeps working offline.
 Preview and local builds do not update automatically.
 Installers are unsigned, so digest verification relies on the release published on GitHub.
@@ -206,6 +207,8 @@ If the official client renewed the session during a rejected request, CliTools r
 The latter affects only Claude Code sign-in and usage checks.
 When sign-in is needed, **Sign in with Claude** verifies the Anthropic signature before launching the installed Claude Code executable or the copy bundled with the standard VS Code extension.
 Complete sign-in in the browser opened by the official client.
+The dashboard stays open, waits up to three minutes for sign-in and refreshes usage limits on success.
+Select **Cancel and refresh** to stop waiting and check the current local session, including a sign-in completed in VS Code.
 If the button is unavailable, sign in through VS Code and select **Refresh**.
 WSL and remote development environments may use a different profile.
 

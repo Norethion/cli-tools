@@ -68,6 +68,11 @@ public class LocalSessionTests
             client.DefaultRequestHeaders.Add("Origin", origin);
             using var noClient = await client.PostAsync(signIn, null);
             Assert.Contains("kind=err", noClient.Headers.Location!.ToString());
+            using var background = new HttpRequestMessage(HttpMethod.Post, signIn);
+            background.Headers.Add("Accept", "application/json");
+            using var result = await client.SendAsync(background);
+            Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+            Assert.Equal("""{"ok":false}""", await result.Content.ReadAsStringAsync());
             using var response = await client.PostAsync(action, emptySelection);
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
             Assert.Contains("kind=err", response.Headers.Location!.ToString());

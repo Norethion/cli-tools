@@ -511,13 +511,7 @@ public static partial class DashboardEndpoints
 
         var claude = all[AgentKind.Claude];
         sb.Append(AgentUsage(AgentKind.Claude, claude));
-        if (claude.NeedsLogin && login.Find() is not null)
-            sb.Append($"""
-                <form action="/dashboard/usage/claude/login" method="post" class="toolbar">
-                  <button type="submit" class="primary">{Ui.SignInClaude}</button>
-                  <span class="note">{Ui.SignInHint}</span>
-                </form>
-                """);
+        if (claude.NeedsLogin && login.Find() is not null) sb.Append(ClaudeSignIn);
         if (!claude.Ok || !claude.HasRows)
             sb.Append($"""
                 <div class="toolbar">
