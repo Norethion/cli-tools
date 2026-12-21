@@ -93,6 +93,8 @@ Yeni sürüm yayımlamak için güncel `main` dalında kullanılmamış bir `vX.
 `1.0.1` ve önceki sürümlerden geçiş için yeni Setup dosyasını bir kez çalıştırın.
 Resmî sürüm, normal kullanıcı olarak başlatıldığında ve ardından 24 saatte bir GitHub üzerinden en son kararlı sürümü kontrol eder.
 Hemen kontrol etmek için tepsi menüsünden **Güncellemeleri denetle** seçeneğini kullanın.
+Yeni bir sürüm varsa bildirimde sürüm numarası ve indirme boyutu görünür.
+İndirme yüzdesini ve kurulum dosyasının doğrulama durumunu tepsi menüsünden izleyebilirsiniz.
 Yeni bir sürüm varsa kurulum dosyasını indirir ve GitHub API’sindeki dosya boyutuyla SHA-256 özetini doğrular.
 Güncelleme hazır olduğunda CliTools dakikada bir bilgisayardaki etkinliği kontrol eder.
 Otomatik kurulum için hem Windows oturumunun hem panelin en az 20 dakika boşta kalması gerekir.
@@ -312,7 +314,11 @@ Eski `origin` tabanlı eşleşmeler otomatik göçer. Eski yazıcı kayıplı ol
 ## Güvenlik
 
 - Panel yalnızca yerel bağlantıları kabul eder ve Windows hesabınızla çalışır.
-- Kısayolun ürettiği tek kullanımlık giriş bağlantısı bir dakika geçerlidir. Panel, uygulama kapanınca geçersiz olan bir oturum çerezi kullanır.
+- Kısayolun ürettiği tek kullanımlık giriş bağlantısı bir dakika geçerlidir.
+- Paneli kısayoldan veya tepsiden açtığınızda tarayıcı profiliniz güncellemeler ve yeniden başlatmalar dahil 30 gün boyunca yetkili kalır.
+- Panel, HttpOnly ve SameSite=Strict özelliklerine sahip bir çerez kullanır ve yerel anahtarları Windows DPAPI ile geçerli Windows hesabı için korur.
+- Tarayıcıdan erişimi kaldırmak için panelin çalıştığı adresteki `CliTools.Session` çerezini silin.
+- 1.3.1 veya önceki bir sürümden yükselttiğinizde tarayıcıyı yetkilendirmek için paneli bir kez tepsiden açın.
 - Durum değiştiren istekler için kaynak adresi ve portu doğrulanır.
 - Limitler için mevcut CLI oturum bilgileri yalnızca ilgili sağlayıcının yukarıda belirtilen adresine gönderilir. Yönlendirmeler takip edilmez.
 - Güncelleme denetimi yalnızca GitHub ile iletişim kurar ve sohbet içeriği göndermez.

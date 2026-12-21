@@ -70,6 +70,7 @@
   <data name="Direction" xml:space="preserve"><value>Yön</value></data>
   <data name="DirectionHint" xml:space="preserve"><value>İki yön de açıkken yeni turlar, ilerleyen taraftan diğerine eklenir.</value></data>
   <data name="Disabled" xml:space="preserve"><value>Kapalı</value></data>
+  <data name="DownloadProgress" xml:space="preserve"><value>v{0} indiriliyor… %{1}</value></data>
   <data name="EmptyValue" xml:space="preserve"><value>(boş)</value></data>
   <data name="Enabled" xml:space="preserve"><value>Açık</value></data>
   <data name="Error" xml:space="preserve"><value>Hata</value></data>
@@ -164,7 +165,7 @@
   <data name="Refresh" xml:space="preserve"><value>Yenile</value></data>
   <data name="RefreshPreview" xml:space="preserve"><value>Önizlemeyi yenile</value></data>
   <data name="Removed" xml:space="preserve"><value>Kaldırılmış</value></data>
-  <data name="Reopen" xml:space="preserve"><value>Paneli CliTools kısayolundan yeniden açın.</value></data>
+  <data name="Reopen" xml:space="preserve"><value>CliTools çalışıyor. Yeni bir panel oturumu açmak için sistem tepsisindeki CliTools simgesine çift tıklayın.</value></data>
   <data name="RepairName" xml:space="preserve"><value>AD ONARIMI</value></data>
   <data name="ResetsIn" xml:space="preserve"><value>{0} sonra sıfırlanır ({1})</value></data>
   <data name="Resolution" xml:space="preserve"><value>Karar</value></data>
@@ -224,6 +225,7 @@
   <data name="UpdateAndExit" xml:space="preserve"><value>Güncelle ve çık</value></data>
   <data name="UpdateCheckFailed" xml:space="preserve"><value>Güncellemeler denetlenemedi veya kurulum dosyası doğrulanamadı. Daha sonra tekrar deneyin.</value></data>
   <data name="UpdateError" xml:space="preserve"><value>Güncelleme başlatılamadı. CliTools'u yeniden açın.</value></data>
+  <data name="UpdateFound" xml:space="preserve"><value>v{0} ({1:0.0} MB) indiriliyor. İlerlemeyi tepsi menüsünden izleyebilirsiniz.</value></data>
   <data name="UpdateReady" xml:space="preserve"><value>{0} sürümü hazır. Bilgisayar ve panel {1} dakika boşta kaldığında CliTools sistem tepsisinde güncellenecek.</value></data>
   <data name="UpdateUnavailable" xml:space="preserve"><value>Güncellemeleri denetlemek için kurulu resmî sürümü yönetici yetkisi olmadan çalıştırın.</value></data>
   <data name="UpgradeHint" xml:space="preserve"><value>Eski sürümlerin eksik ayrıntılarla aktardığı kopyalar yedeklenip tam olarak yeniden oluşturulur.</value></data>
@@ -237,6 +239,7 @@
   <data name="UsageUnknown" xml:space="preserve"><value>Yanıt biçimi tanınmadığı için limitler gösterilemiyor.</value></data>
   <data name="UsageUnreadable" xml:space="preserve"><value>Oturum veya kullanım bilgisi okunamadı.</value></data>
   <data name="User" xml:space="preserve"><value>Kullanıcı</value></data>
+  <data name="VerifyingUpdate" xml:space="preserve"><value>Kurulum dosyası doğrulanıyor…</value></data>
   <data name="ViewClaudeUsage" xml:space="preserve"><value>Claude’da kullanımı görüntüle</value></data>
   <data name="Warning" xml:space="preserve"><value>Uyarı</value></data>
   <data name="Weekly" xml:space="preserve"><value>Haftalık</value></data>

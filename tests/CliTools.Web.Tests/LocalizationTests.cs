@@ -64,8 +64,8 @@ public sealed class LocalizationTests : IDisposable
     }
 
     [Theory]
-    [InlineData("tr", "Paneli CliTools kısayolundan yeniden açın.")]
-    [InlineData("en", "Reopen the dashboard from the CliTools shortcut.")]
+    [InlineData("tr", "CliTools çalışıyor. Yeni bir panel oturumu açmak için sistem tepsisindeki CliTools simgesine çift tıklayın.")]
+    [InlineData("en", "CliTools is running. Double-click its system tray icon to start a new dashboard session.")]
     public async Task ReopenMessageUsesUtf8AndTheSavedLanguage(string code, string expected)
     {
         var config = LocalSessionTests.TestConfig(_root.FullName);

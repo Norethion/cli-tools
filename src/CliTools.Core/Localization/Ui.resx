@@ -70,6 +70,7 @@
   <data name="Direction" xml:space="preserve"><value>Direction</value></data>
   <data name="DirectionHint" xml:space="preserve"><value>With both directions enabled, new turns are appended to the other copy.</value></data>
   <data name="Disabled" xml:space="preserve"><value>Off</value></data>
+  <data name="DownloadProgress" xml:space="preserve"><value>Downloading v{0}… {1}%</value></data>
   <data name="EmptyValue" xml:space="preserve"><value>(empty)</value></data>
   <data name="Enabled" xml:space="preserve"><value>On</value></data>
   <data name="Error" xml:space="preserve"><value>Error</value></data>
@@ -164,7 +165,7 @@
   <data name="Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="RefreshPreview" xml:space="preserve"><value>Refresh preview</value></data>
   <data name="Removed" xml:space="preserve"><value>Removed</value></data>
-  <data name="Reopen" xml:space="preserve"><value>Reopen the dashboard from the CliTools shortcut.</value></data>
+  <data name="Reopen" xml:space="preserve"><value>CliTools is running. Double-click its system tray icon to start a new dashboard session.</value></data>
   <data name="RepairName" xml:space="preserve"><value>REPAIR NAME</value></data>
   <data name="ResetsIn" xml:space="preserve"><value>Resets in {0} ({1})</value></data>
   <data name="Resolution" xml:space="preserve"><value>Resolution</value></data>
@@ -224,6 +225,7 @@
   <data name="UpdateAndExit" xml:space="preserve"><value>Update and exit</value></data>
   <data name="UpdateCheckFailed" xml:space="preserve"><value>Could not check for updates or verify the installer. Try again later.</value></data>
   <data name="UpdateError" xml:space="preserve"><value>Could not start the update. Reopen CliTools.</value></data>
+  <data name="UpdateFound" xml:space="preserve"><value>Downloading v{0} ({1:0.0} MB). Follow the progress in the tray menu.</value></data>
   <data name="UpdateReady" xml:space="preserve"><value>Version {0} is ready. CliTools will update in the system tray after {1} minutes of inactivity.</value></data>
   <data name="UpdateUnavailable" xml:space="preserve"><value>To check for updates, run the installed official release without administrator privileges.</value></data>
   <data name="UpgradeHint" xml:space="preserve"><value>Copies made by older versions may be missing details. They will be backed up and rebuilt in full.</value></data>
@@ -237,6 +239,7 @@
   <data name="UsageUnknown" xml:space="preserve"><value>Cannot display limits because the response format was not recognized.</value></data>
   <data name="UsageUnreadable" xml:space="preserve"><value>Could not read sign-in or usage data.</value></data>
   <data name="User" xml:space="preserve"><value>User</value></data>
+  <data name="VerifyingUpdate" xml:space="preserve"><value>Verifying installer…</value></data>
   <data name="ViewClaudeUsage" xml:space="preserve"><value>View usage in Claude</value></data>
   <data name="Warning" xml:space="preserve"><value>Warning</value></data>
   <data name="Weekly" xml:space="preserve"><value>Weekly</value></data>

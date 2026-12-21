@@ -62,41 +62,58 @@ internal sealed record WindowsUpdate(Version Version, string Digest, long Size)
         return null;
     }
 
-    internal static async Task<WindowsUpdate?> DownloadAsync(HttpClient client, Version current,
-        string directory, CancellationToken cancellationToken)
+    internal static async Task<WindowsUpdate?> CheckAsync(HttpClient client, Version current,
+        CancellationToken cancellationToken)
     {
         using var release = JsonDocument.Parse(await client.GetByteArrayAsync(Latest, cancellationToken));
         var update = Parse(release.RootElement) ?? throw new InvalidDataException();
-        if (update.Version <= current) return null;
+        return update.Version > current ? update : null;
+    }
 
+    internal async Task DownloadAsync(HttpClient client, string directory, CancellationToken cancellationToken,
+        IProgress<int>? progress = null)
+    {
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "CliTools-Setup.exe");
         if (File.Exists(path))
         {
             using var previous = File.OpenRead(path);
-            if (update.Verified(previous)) return update;
+            if (Verified(previous)) return;
         }
-        using var start = await client.GetAsync(update.Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var start = await client.GetAsync(Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
         if (start.StatusCode != HttpStatusCode.Found ||
             start.Headers.Location is not { IsAbsoluteUri: true, Scheme: "https", IsDefaultPort: true,
                 Host: "release-assets.githubusercontent.com", UserInfo.Length: 0 } location)
             throw new InvalidDataException();
 
         using var response = await client.GetAsync(location, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentLength != update.Size)
+        if (response.StatusCode != HttpStatusCode.OK || response.Content.Headers.ContentLength != Size)
             throw new InvalidDataException();
 
         var temp = path + ".partial";
         File.Delete(temp);
         try
         {
+            await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
             await using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                              81920, useAsync: true))
-                await response.Content.CopyToAsync(output, cancellationToken);
+            {
+                var buffer = new byte[81920];
+                var percent = 0;
+                int read;
+                while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+                {
+                    if (output.Position + read > Size) throw new InvalidDataException();
+                    await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                    var current = (int)(output.Position * 100 / Size);
+                    if (current > percent) progress?.Report(current);
+                    percent = current;
+                }
+            }
             using (var file = File.OpenRead(temp))
-                if (!update.Verified(file)) throw new InvalidDataException();
+                if (!Verified(file)) throw new InvalidDataException();
             File.Move(temp, path, overwrite: true);
-            return update;
         }
         finally
         {

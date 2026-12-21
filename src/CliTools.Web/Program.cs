@@ -69,6 +69,8 @@ internal static class Program
         var title = $"CliTools {displayVersion}";
         WindowsUpdate? pending = null;
         WindowsUpdate? installOnExit = null;
+        WindowsUpdate? downloading = null;
+        var percent = 0;
         var checking = false;
         var restartInTray = false;
         using var timer = new System.Windows.Forms.Timer { Interval = 1500 };
@@ -105,8 +107,11 @@ internal static class Program
         void RefreshUpdateItem()
         {
             update.Enabled = !checking;
-            update.Text = checking ? Ui.CheckingUpdates : pending is null ? Ui.CheckUpdates
-                : string.Format(Ui.InstallUpdate, pending.Version);
+            if (downloading is not null)
+                update.Text = percent == 100 ? Ui.VerifyingUpdate
+                    : string.Format(Ui.DownloadProgress, downloading.Version, percent);
+            else if (pending is not null) update.Text = string.Format(Ui.InstallUpdate, pending.Version);
+            else update.Text = checking ? Ui.CheckingUpdates : Ui.CheckUpdates;
             exit.Text = pending is null ? Ui.Exit : Ui.UpdateAndExit;
         }
 
@@ -162,7 +167,26 @@ internal static class Program
                 using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
                     { MaxResponseContentBufferSize = 1024 * 1024 };
                 client.DefaultRequestHeaders.UserAgent.ParseAdd($"CliTools/{version}");
-                pending ??= await WindowsUpdate.DownloadAsync(client, version, updates, timeout.Token);
+                if (pending is null && await WindowsUpdate.CheckAsync(client, version, timeout.Token) is { } found)
+                {
+                    downloading = found;
+                    percent = 0;
+                    language.Apply();
+                    RefreshUpdateItem();
+                    if (manual)
+                        tray.ShowBalloonTip(8000, title, string.Format(System.Globalization.CultureInfo.CurrentUICulture,
+                            Ui.UpdateFound, found.Version, found.Size / 1_000_000d), ToolTipIcon.Info);
+                    var progress = new Progress<int>(value =>
+                    {
+                        if (downloading != found) return;
+                        percent = value;
+                        language.Apply();
+                        RefreshUpdateItem();
+                    });
+                    await found.DownloadAsync(client, updates, timeout.Token, progress);
+                    pending = found;
+                    downloading = null;
+                }
                 language.Apply();
                 if (pending is null)
                 {
@@ -187,6 +211,7 @@ internal static class Program
             }
             finally
             {
+                downloading = null;
                 checking = false;
                 RefreshUpdateItem();
                 if (installOnExit is null)
@@ -274,6 +299,7 @@ internal static class Program
         builder.Logging.AddProvider(new FileLoggerProvider(Path.Combine(config.DataDir, "logs")));
 
         builder.Services.AddSingleton(config);
+        LocalSession.Configure(builder.Services, config);
         builder.Services.AddSingleton<CodexStateDb>();
         builder.Services.AddSingleton<ClaudeStore>();
         builder.Services.AddSingleton<CodexStore>();
