@@ -63,6 +63,24 @@ public sealed class LocalizationTests : IDisposable
         Assert.Contains("width:33.5%", Html.Bar(33.5, "gold"));
     }
 
+    [Theory]
+    [InlineData("tr", "Paneli CliTools kısayolundan yeniden açın.")]
+    [InlineData("en", "Reopen the dashboard from the CliTools shortcut.")]
+    public async Task ReopenMessageUsesUtf8AndTheSavedLanguage(string code, string expected)
+    {
+        var config = LocalSessionTests.TestConfig(_root.FullName);
+        File.WriteAllText(Path.Combine(config.ConfigDir, "language"), code);
+        await using var app = Program.Start(config, new LocalSession());
+        using var client = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false });
+        using var response = await client.GetAsync(app.Urls.Single() + "/dashboard?tab=usage");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(code, Assert.Single(response.Content.Headers.ContentLanguage));
+        Assert.Equal("text/plain", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
+        Assert.Equal(expected, await response.Content.ReadAsStringAsync());
+        await app.StopAsync();
+    }
+
     [Fact]
     public async Task SwitchesDashboardAndTrayWithoutChangingFiltersOrSession()
     {
