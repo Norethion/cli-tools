@@ -68,6 +68,7 @@ internal sealed class LocalSession
             if (request.Cookies[Cookie] != _session)
             {
                 http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                http.Response.ContentType = "text/plain; charset=utf-8";
                 await http.Response.WriteAsync(Ui.Reopen);
                 return;
             }
