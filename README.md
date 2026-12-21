@@ -92,6 +92,8 @@ For example, pushing `v1.0.1` publishes `CliTools-1.0.1-win-x64-Setup.exe` and i
 To upgrade from `1.0.1` or earlier, run the new installer once.
 Official releases running without elevation check GitHub for the latest stable release at startup and every 24 hours.
 Select **Check for updates** in the tray menu to check immediately.
+If a new version is available, a notification shows its version and download size.
+Open the tray menu to see download progress and installer verification.
 The app downloads newer installers and checks their size and SHA-256 digest against the GitHub API.
 Once an update is ready, CliTools checks local activity once a minute.
 Automatic installation waits until both your Windows session and the dashboard have been idle for at least 20 minutes.
@@ -362,7 +364,11 @@ The panel counts them separately ("to upgrade"), backs them up, and recreates th
 ## Security
 
 - The dashboard runs as your Windows user and accepts only local connections.
-- The shortcut creates a single-use sign-in link valid for one minute. The session cookie stops working when the application exits.
+- The shortcut creates a single-use sign-in link valid for one minute.
+- Opening the dashboard from the shortcut or tray authorizes that browser profile for 30 days, including across updates and restarts.
+- The dashboard uses an HttpOnly, SameSite=Strict cookie and protects its local keys with Windows DPAPI for the current user.
+- To remove access from the browser, clear the `CliTools.Session` cookie for the dashboard host.
+- After upgrading from 1.3.1 or earlier, open the dashboard from the tray once to authorize the browser.
 - Requests that change data must originate from the same address and port.
 - Usage checks send existing CLI credentials only to the relevant provider endpoint listed above. Redirects are disabled.
 - Update checks contact GitHub only and send no chat content.

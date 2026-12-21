@@ -2,11 +2,95 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using CliTools.Core.Config;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace CliTools.Web.Tests;
 
 public class LocalSessionTests
 {
+    private sealed class Clock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
+    public async Task TrustedBrowserSurvivesRestartButDoesNotAuthorizeAnotherProfile()
+    {
+        var root = Directory.CreateTempSubdirectory("clitools-remember-");
+        try
+        {
+            var config = TestConfig(root.FullName);
+            var session = new LocalSession();
+            using var handler = new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false };
+            using var browser = new HttpClient(handler);
+            const string dashboard = "/dashboard?tab=usage";
+            await using (var app = Program.Start(config, session))
+            {
+                var origin = app.Urls.Single();
+                using var launch = new HttpRequestMessage(HttpMethod.Post, origin + "/open");
+                launch.Headers.Add("Origin", origin);
+                launch.Headers.Add("X-CliTools-Ticket", session.NewTicket());
+                using var response = await browser.SendAsync(launch);
+                Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+                var cookie = handler.CookieContainer.GetCookies(new Uri(origin + dashboard))["CliTools.Session"];
+                Assert.NotNull(cookie);
+                Assert.True(cookie.HttpOnly);
+                Assert.Equal("/dashboard", cookie.Path);
+                Assert.InRange(cookie.Expires.ToUniversalTime(), DateTime.UtcNow.AddDays(30).AddMinutes(-1),
+                    DateTime.UtcNow.AddDays(30).AddMinutes(1));
+                Assert.True(response.Headers.GetValues("Set-Cookie").Single().Contains("samesite=strict",
+                    StringComparison.OrdinalIgnoreCase));
+                await app.StopAsync();
+            }
+
+            await using (var restarted = Program.Start(config, new LocalSession()))
+            {
+                var url = restarted.Urls.Single() + dashboard;
+                using var fresh = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
+                Assert.Equal(HttpStatusCode.Unauthorized, (await fresh.GetAsync(url)).StatusCode);
+                Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(url)).StatusCode);
+                var options = restarted.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+                    .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+                options.TimeProvider = new Clock(DateTimeOffset.UtcNow.AddDays(29));
+                Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(url)).StatusCode);
+                options.TimeProvider = new Clock(DateTimeOffset.UtcNow.AddDays(31));
+                Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync(url)).StatusCode);
+                await restarted.StopAsync();
+            }
+
+            var other = TestConfig(root.CreateSubdirectory("other").FullName);
+            await using var different = Program.Start(other, new LocalSession());
+            Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync(different.Urls.Single() + dashboard)).StatusCode);
+            await different.StopAsync();
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    private static int FindTestPortBlock()
+    {
+        // Parallel HTTP clients can take the next ephemeral port before the dashboard starts.
+        for (var attempt = 0; ; attempt++)
+        {
+            var port = Random.Shared.Next(20_000, 40_000);
+            using var first = new TcpListener(IPAddress.Loopback, port);
+            using var second = new TcpListener(IPAddress.Loopback, port + 1);
+            using var third = new TcpListener(IPAddress.Loopback, port + 2);
+            try
+            {
+                first.Start();
+                second.Start();
+                third.Start();
+                return port;
+            }
+            catch (SocketException) when (attempt < 9) { }
+        }
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -16,10 +100,10 @@ public class LocalSessionTests
         var root = Directory.CreateTempSubdirectory("clitools-web-");
         try
         {
-            using var first = new TcpListener(IPAddress.Loopback, 0);
-            first.Start();
-            var port = ((IPEndPoint)first.LocalEndpoint).Port;
+            var port = occupied == 0 ? 0 : FindTestPortBlock();
+            using var first = new TcpListener(IPAddress.Loopback, port);
             using var second = new TcpListener(IPAddress.Loopback, port + 1);
+            if (occupied > 0) first.Start();
             if (occupied == 2) second.Start();
             var config = TestConfig(root.FullName, occupied == 0 ? "http://127.0.0.1:0" : $"http://localhost:{port}");
             var session = new LocalSession();

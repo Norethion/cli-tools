@@ -1,18 +1,39 @@
 using System.Diagnostics;
 using System.Net;
+using System.Security.Claims;
 using System.Security.Cryptography;
+using CliTools.Core.Config;
 using CliTools.Core.Localization;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace CliTools.Web;
 
 internal sealed class LocalSession
 {
-    private const string Cookie = "CliTools.Session";
-    private readonly string _session = RandomNumberGenerator.GetHexString(64);
     private sealed record Ticket(string Value, DateTimeOffset Expires);
     private Ticket? _ticket;
     private int _activeRequests;
     private long _lastActivity;
+
+    internal static void Configure(IServiceCollection services, AppConfig config)
+    {
+        // Keep the same protection scope across upgrades and fallback ports.
+        services.AddDataProtection()
+            .SetApplicationName($"CliTools.Dashboard:{config.ListenUrl}")
+            .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(config.DataDir, "session-keys")))
+            .ProtectKeysWithDpapi();
+        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+        {
+            options.Cookie.Name = "CliTools.Session";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.Path = "/dashboard";
+            options.ExpireTimeSpan = TimeSpan.FromDays(30);
+            options.SlidingExpiration = false;
+        });
+    }
 
     internal TimeSpan DashboardIdle
     {
@@ -34,6 +55,7 @@ internal sealed class LocalSession
 
     public void Protect(WebApplication app, string host)
     {
+        app.UseAuthentication();
         app.Use(async (http, next) =>
         {
             var request = http.Request;
@@ -65,7 +87,7 @@ internal sealed class LocalSession
                 await next(http);
                 return;
             }
-            if (request.Cookies[Cookie] != _session)
+            if (http.User.Identity?.IsAuthenticated != true)
             {
                 http.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 http.Response.ContentType = "text/plain; charset=utf-8";
@@ -82,7 +104,7 @@ internal sealed class LocalSession
         });
 
         app.MapGet("/", () => Results.Content(LaunchPage, "text/html; charset=utf-8"));
-        app.MapPost("/open", (HttpContext http) =>
+        app.MapPost("/open", async (HttpContext http) =>
         {
             var ticket = Volatile.Read(ref _ticket);
             if (ticket is null || ticket.Expires <= DateTimeOffset.UtcNow ||
@@ -90,8 +112,8 @@ internal sealed class LocalSession
                 Interlocked.CompareExchange(ref _ticket, null, ticket) != ticket)
                 return Results.Unauthorized();
 
-            http.Response.Cookies.Append(Cookie, _session,
-                new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/dashboard" });
+            var identity = new ClaimsIdentity(CookieAuthenticationDefaults.AuthenticationScheme);
+            await http.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = true });
             return Results.NoContent();
         });
     }

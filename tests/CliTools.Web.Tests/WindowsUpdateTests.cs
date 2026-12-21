@@ -60,15 +60,25 @@ public class WindowsUpdateTests
     public async Task NeverReinstallsOrDowngrades()
     {
         using var client = new HttpClient(new Assets(Location, true));
-        Assert.Null(await WindowsUpdate.DownloadAsync(client, new Version(1, 2, 3, 0), "", default));
-        Assert.Null(await WindowsUpdate.DownloadAsync(client, new Version(2, 0, 0, 0), "", default));
+        Assert.Null(await WindowsUpdate.CheckAsync(client, new Version(1, 2, 3, 0), default));
+        Assert.Null(await WindowsUpdate.CheckAsync(client, new Version(2, 0, 0, 0), default));
     }
 
     [Fact]
     public async Task InvalidReleaseIsNotReportedAsUpToDate()
     {
         using var client = new HttpClient(new Assets(Location, true, "{}"));
-        await Assert.ThrowsAsync<InvalidDataException>(() => WindowsUpdate.DownloadAsync(client, Current, "", default));
+        await Assert.ThrowsAsync<InvalidDataException>(() => WindowsUpdate.CheckAsync(client, Current, default));
+    }
+
+    [Fact]
+    public async Task CheckingTheVersionDoesNotDownloadTheInstaller()
+    {
+        using var handler = new Assets(Location, true);
+        using var client = new HttpClient(handler);
+        var update = await WindowsUpdate.CheckAsync(client, Current, default);
+        Assert.Equal(new Version(1, 2, 3), update?.Version);
+        Assert.Equal(1, handler.Requests);
     }
 
     [Theory]
@@ -82,16 +92,22 @@ public class WindowsUpdateTests
         var root = Directory.CreateTempSubdirectory();
         try
         {
-            using var client = new HttpClient(new Assets(location, intact));
+            using var handler = new Assets(location, intact);
+            using var client = new HttpClient(handler);
+            var update = await WindowsUpdate.CheckAsync(client, Current, default);
+            Assert.NotNull(update);
             if (!accepted)
             {
                 await Assert.ThrowsAsync<InvalidDataException>(() =>
-                    WindowsUpdate.DownloadAsync(client, Current, root.FullName, default));
+                    update.DownloadAsync(client, root.FullName, default));
                 Assert.Empty(root.GetFiles());
                 return;
             }
-            var update = await WindowsUpdate.DownloadAsync(client, Current, root.FullName, default);
-            Assert.NotNull(update);
+            var progress = new DownloadProgress();
+            await update.DownloadAsync(client, root.FullName, default, progress);
+            Assert.Equal([50, 100], progress.Values);
+            await update.DownloadAsync(client, root.FullName, default);
+            Assert.Equal(3, handler.Requests);
             var path = Assert.Single(root.GetFiles()).FullName;
             Assert.Equal(Payload, File.ReadAllBytes(path));
             File.WriteAllText(path, "tampered");
@@ -103,10 +119,25 @@ public class WindowsUpdateTests
         }
     }
 
+    private sealed class DownloadProgress : IProgress<int>
+    {
+        public List<int> Values { get; } = [];
+        public void Report(int value) => Values.Add(value);
+    }
+
+    private sealed class SplitDownload(byte[] data) : MemoryStream(data)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            base.ReadAsync(buffer[..Math.Min(2, buffer.Length)], cancellationToken);
+    }
+
     private sealed class Assets(string location, bool intact, string? release = null) : HttpMessageHandler
     {
+        public int Requests { get; private set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
+            Requests++;
             Assert.Null(request.Headers.Authorization);
             Assert.False(request.Headers.Contains("Cookie"));
             return Task.FromResult(request.RequestUri!.AbsoluteUri switch
@@ -114,7 +145,8 @@ public class WindowsUpdateTests
                 "https://api.github.com/repos/Norethion/cli-tools/releases/latest" => new HttpResponseMessage
                     { Content = new StringContent(release ?? Release) },
                 Download => new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri(location) } },
-                Location => new HttpResponseMessage { Content = new ByteArrayContent(intact ? Payload : "fail"u8.ToArray()) },
+                Location => new HttpResponseMessage
+                    { Content = new StreamContent(new SplitDownload(intact ? Payload : "fail"u8.ToArray())) },
                 _ => throw new InvalidOperationException()
             });
         }
